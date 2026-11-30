@@ -12,7 +12,7 @@ const DELIVERY_TRUNK = ['ยางอะไหล่','แม่แรง','ช�
 function deliveryFields() { return [...document.querySelectorAll('#deliveryPrintArea [data-delivery]')]; }
 async function loadDeliveryTemplate() {
  if(document.getElementById('deliveryInspectionModal'))return;
- const res=await fetch('delivery_inspection.html?v=20261125.2',{cache:'no-store'});
+ const res=await fetch('delivery_inspection.html?v=20261130.1',{cache:'no-store'});
  if(!res.ok)throw Error('โหลดแบบฟอร์มไม่สำเร็จ');
  document.body.insertAdjacentHTML('beforeend',await res.text());
  const parts=document.getElementById('deliveryParts');
@@ -127,10 +127,37 @@ async function saveDeliveryInspection(){
  }catch(error){deliveryStatus(error.message);alert(error.message);}finally{deliverySaving=false;button.disabled=false;renderDeliveryObjects();}
 }
 function closeDeliveryInspection(){if(deliverySaving)return;deliverySequence++;document.getElementById('deliveryInspectionModal').hidden=true;document.body.classList.remove('printing-delivery');}
-function printDeliveryInspection(){document.body.classList.add('printing-delivery');window.addEventListener('afterprint',()=>document.body.classList.remove('printing-delivery'),{once:true});window.print();}
+async function waitForDeliveryPrintAssets(area) {
+    if (document.fonts?.ready) await document.fonts.ready;
+    await Promise.all([...area.querySelectorAll('img[src]')].map(async image => {
+        if (image.decode) await image.decode();
+        else if (!image.complete) await new Promise((resolve,reject) => { image.addEventListener('load',resolve,{once:true}); image.addEventListener('error',reject,{once:true}); });
+        if (!image.naturalWidth) throw Error('โหลดรูปเอกสารไม่สำเร็จ กรุณาลองใหม่');
+    }));
+    await new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve)));
+}
+async function printDeliveryInspection(){
+ try {
+  await waitForDeliveryPrintAssets(document.getElementById('deliveryPrintArea'));
+  renderDeliveryObjects(false);prepareDeliveryPrintDiagram();
+  await document.querySelector('.delivery-print-diagram').decode();
+  document.body.classList.add('printing-delivery');
+  window.addEventListener('afterprint',()=>document.body.classList.remove('printing-delivery'),{once:true});
+  window.print();
+ }catch(error){document.body.classList.remove('printing-delivery');alert(error.message);}
+}
 
+function prepareDeliveryPrintDiagram(){
+ const base=document.querySelector('.delivery-diagram img:not(.delivery-print-diagram)');
+ const marks=document.getElementById('deliveryCanvas');
+ if(!base?.naturalWidth||!marks)return;
+ const composed=document.createElement('canvas');composed.width=base.naturalWidth;composed.height=base.naturalHeight;
+ const context=composed.getContext('2d');context.fillStyle='#fff';context.fillRect(0,0,composed.width,composed.height);
+ context.drawImage(base,0,0,composed.width,composed.height);context.drawImage(marks,0,0,composed.width,composed.height);
+ document.querySelector('.delivery-print-diagram').src=composed.toDataURL('image/png');
+}
 window.addEventListener('beforeprint',()=>{
- if(document.getElementById('deliveryCanvas'))renderDeliveryObjects(false);
+ if(document.getElementById('deliveryCanvas')){renderDeliveryObjects(false);prepareDeliveryPrintDiagram();}
  document.querySelectorAll('#deliveryPrintArea input[type="date"]').forEach(input=>{
   if(input.nextElementSibling?.classList.contains('delivery-date-print'))input.nextElementSibling.textContent=input.value?input.value.split('-').reverse().join('/'):'....... / ....... / ........';
  });

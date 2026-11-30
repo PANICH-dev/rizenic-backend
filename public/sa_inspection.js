@@ -43,7 +43,7 @@ const COMPANY_MASTERS = {
 async function loadInspectionTemplate() {
     if (!document.getElementById('inspectionModal')) {
         try {
-            const res = await fetch('inspection.html?v=20261125.1', { cache: 'no-store' });
+            const res = await fetch('inspection.html?v=20261130.1', { cache: 'no-store' });
             const html = await res.text();
             document.body.insertAdjacentHTML('beforeend', html);
             renderPartsTable();
@@ -466,8 +466,20 @@ function updateFuelGauge(val) {
     document.getElementById('ins_battery_fill')?.setAttribute('width', String(level * 0.81));
 }
 
-function printInspection() {
-    window.print();
+async function waitForInspectionPrintAssets(area) {
+    if (document.fonts?.ready) await document.fonts.ready;
+    await Promise.all([...area.querySelectorAll('img')].map(async image => {
+        if (image.decode) await image.decode();
+        else if (!image.complete) await new Promise((resolve,reject) => { image.addEventListener('load',resolve,{once:true}); image.addEventListener('error',reject,{once:true}); });
+        if (!image.naturalWidth) throw Error('โหลดรูปเอกสารไม่สำเร็จ กรุณาลองใหม่');
+    }));
+    await new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve)));
+}
+async function printInspection() {
+    try {
+        await waitForInspectionPrintAssets(document.getElementById('inspection_print_area'));
+        window.print();
+    } catch (error) { alert(error.message); }
 }
 
 // Store stable form keys in the existing JSON checklist column; no database migration is needed.
