@@ -1164,6 +1164,7 @@ function exportSelectedJobsToExcel() {
 
     const exportData = pickedJobs.map((j, idx) => ({
         'ลำดับ': idx + 1,
+        'ID ใบงาน': String(j.id ?? ''),
         'ทะเบียนรถ': j.car_plate || '-',
         'SA หลัก': j.sa_owner || '-',
         'ผู้รับผิดชอบร่วม': (typeof JobTeam !== 'undefined' && JobTeam.names) ? (JobTeam.names(j).join(', ') || '-') : '-',
