@@ -27,7 +27,7 @@ function actionStatus(employee,row,action){
 async function transaction(pool,callback){const c=await pool.connect();try{await c.query('BEGIN');const value=await callback(c);await c.query('COMMIT');return value;}catch(e){await c.query('ROLLBACK');throw e;}finally{c.release();}}
 async function employeesFor(pool,employee,branch){
  if(!isManager(employee)&&!sameBranch(employee,branch))throw fail('ใช้งานได้เฉพาะสาขาที่รับผิดชอบ',403);
- const rows=(await pool.query('SELECT employee_id::text AS employee_id,employee_name,branch_name FROM public.rizenicemployeemaster WHERE is_active=true ORDER BY employee_name')).rows;
+ const rows=(await pool.query('SELECT employee_id::text AS employee_id,employee_name,employee_role,branch_name FROM public.rizenicemployeemaster WHERE is_active=true ORDER BY employee_name')).rows;
  return rows.filter(e=>branchKey(e.branch_name)===branch);
 }
 async function jobFor(pool,employee,jobId){
