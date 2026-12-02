@@ -1,3 +1,48 @@
+// Keep the full result set for filtering/export; render only the requested page.
+let jobsPage = 1;
+let jobsPageSize = 50;
+let jobsSort = null;
+let jobsFilterKey = '';
+let indexedPartOrders = null;
+let jobsPartsIndex = null;
+
+function changeJobsPage(step) {
+    jobsPage += step;
+    renderTable(currentFilteredData);
+    document.getElementById('tableContainer').scrollTop = 0;
+}
+function changeJobsPageSize(value) {
+    jobsPageSize = Number(value) === 100 ? 100 : 50;
+    jobsPage = 1;
+    renderTable(currentFilteredData);
+}
+function updateJobsPager(total) {
+    const pages = Math.max(1, Math.ceil(total / jobsPageSize));
+    jobsPage = Math.max(1, Math.min(jobsPage, pages));
+    const start = total ? (jobsPage - 1) * jobsPageSize + 1 : 0;
+    const label = document.getElementById('jobs_page_summary');
+    if (label) label.textContent = 'รายการ ' + start + '–' + Math.min(jobsPage * jobsPageSize, total) + ' จาก ' + total + ' ใบงาน • หน้า ' + jobsPage + '/' + pages;
+    const prev = document.getElementById('jobs_page_prev'), next = document.getElementById('jobs_page_next');
+    if (prev) prev.disabled = jobsPage === 1;
+    if (next) next.disabled = jobsPage === pages;
+}
+function sortJobsData(data) {
+    if (!jobsSort) return data;
+    const col = columnsDef.find(c => c.idx === jobsSort.idx);
+    if (!col) return data;
+    return data.slice().sort((a,b) => {
+        const av = String(a[col.key] ?? ''), bv = String(b[col.key] ?? '');
+        let result;
+        if (col.key.includes('date')) result = av.slice(0,10).localeCompare(bv.slice(0,10));
+        else {
+            const an = Number(av.replace(/,/g,'')), bn = Number(bv.replace(/,/g,''));
+            result = av.trim() && bv.trim() && Number.isFinite(an) && Number.isFinite(bn)
+                ? an - bn : av.localeCompare(bv,'th');
+        }
+        return jobsSort.dir === 'asc' ? result : -result;
+    });
+}
+
 // ==========================================
 // 🎨 RIZENIC - Jobs Table UI (Table & Filters)
 // ==========================================
@@ -244,41 +289,21 @@ function applyFilters() {
         return true;
     });
 
-    currentFilteredData = filteredData;
-    renderTable(filteredData); 
+    const filterKey = JSON.stringify([searchTxt, saSelectedTxt, branchSelectedTxt, Object.entries(activeFilters).map(([k,v]) => [k,[...v].sort()])]);
+    if (filterKey !== jobsFilterKey) { jobsPage = 1; jobsFilterKey = filterKey; }
+    currentFilteredData = sortJobsData(filteredData);
+    renderTable(currentFilteredData);
     document.getElementById('row_count').innerText = filteredData.length;
 }
 
 function sortTable(colIndex) {
-    const table = document.getElementById('jobsTable'); 
-    const tbody = table.querySelector('tbody'); 
-    const rows = Array.from(tbody.querySelectorAll('tr'));
-    
-    if (rows.length <= 1) return;
-    
-    table.querySelectorAll('.fa-sort, .fa-sort-up, .fa-sort-down').forEach(icon => { icon.className = "fa-solid fa-sort sort-icon"; });
-    
-    let dir = table.getAttribute(`data-dir-${colIndex}`) || 'asc'; 
-    table.setAttribute(`data-dir-${colIndex}`, dir === 'asc' ? 'desc' : 'asc');
-    
-    const clickedTh = Array.from(table.querySelectorAll('th')).find(th => th.id === `th_${colIndex}`);
-    if (clickedTh) { 
-        const clickedIcon = clickedTh.querySelector('.sort-icon'); 
-        if (clickedIcon) clickedIcon.className = dir === 'asc' ? "fa-solid fa-sort-down ml-1 text-amber-400 opacity-100" : "fa-solid fa-sort-up ml-1 text-amber-400 opacity-100"; 
-    }
-    
-    const thIndex = Array.from(table.querySelectorAll('th')).findIndex(th => th.id === `th_${colIndex}`);
-
-    rows.sort((a, b) => {
-        let valA = getCellValue(a.cells[thIndex]); let valB = getCellValue(b.cells[thIndex]);
-        let isDateA = valA.match(/^\d{4}-\d{2}-\d{2}$/); let isDateB = valB.match(/^\d{4}-\d{2}-\d{2}$/);
-        if (isDateA && isDateB) { let dateA = new Date(valA); let dateB = new Date(valB); if (!isNaN(dateA) && !isNaN(dateB)) return dir === 'asc' ? dateA - dateB : dateB - dateA; }
-        let numA = parseFloat(valA.replace(/,/g, '')); let numB = parseFloat(valB.replace(/,/g, ''));
-        if (!isNaN(numA) && !isNaN(numB)) return dir === 'asc' ? numA - numB : numB - numA;
-        return dir === 'asc' ? valA.localeCompare(valB, 'th') : valB.localeCompare(valA, 'th');
-    });
-    
-    rows.forEach(row => tbody.appendChild(row));
+    jobsSort = { idx: colIndex, dir: jobsSort?.idx === colIndex && jobsSort.dir === 'asc' ? 'desc' : 'asc' };
+    document.querySelectorAll('#jobsTable .sort-icon').forEach(icon => { icon.className = 'fa-solid fa-sort sort-icon'; });
+    const icon = document.getElementById('th_' + colIndex)?.querySelector('.sort-icon');
+    if (icon) icon.className = 'fa-solid fa-sort-' + (jobsSort.dir === 'asc' ? 'down' : 'up') + ' sort-icon text-amber-400';
+    jobsPage = 1;
+    currentFilteredData = sortJobsData(currentFilteredData);
+    renderTable(currentFilteredData);
 }
 
 // ------------------------------------------
@@ -292,6 +317,7 @@ function formatPartsText(partStr, type) {
 }
 
 function renderTable(data) {
+    updateJobsPager(data?.length || 0);
     const tbody = document.getElementById('jobs_table_body'); 
     if (!data || data.length === 0) { 
         tbody.innerHTML = `<tr><td colspan="40" class="text-center py-16 text-slate-400 font-bold bg-white">ไม่พบข้อมูลที่ตรงกับเงื่อนไข</td></tr>`; 
@@ -305,24 +331,30 @@ function renderTable(data) {
     today.setHours(0,0,0,0);
 
     const branchSAs = getSAsForCurrentBranch();
-    const activePartOrders = (allPartOrders || []).filter(p => p.order_status !== 'ยกเลิก');
+    if (indexedPartOrders !== allPartOrders) {
+        const activePartOrders = (allPartOrders || []).filter(p => p.order_status !== 'ยกเลิก');
     
-    const partsByJobId = {};
-    const partsByPlate = {};
+        const partsByJobId = {};
+        const partsByPlate = {};
     
-    activePartOrders.forEach(p => {
-        if (p.job_id) {
-            if(!partsByJobId[p.job_id]) partsByJobId[p.job_id] = [];
-            partsByJobId[p.job_id].push(p);
-        }
-        if (p.car_plate) {
-            const plate = p.car_plate.trim().toUpperCase();
-            if(!partsByPlate[plate]) partsByPlate[plate] = [];
-            partsByPlate[plate].push(p);
-        }
-    });
+        activePartOrders.forEach(p => {
+            if (p.job_id) {
+                if(!partsByJobId[p.job_id]) partsByJobId[p.job_id] = [];
+                partsByJobId[p.job_id].push(p);
+            }
+            if (p.car_plate) {
+                const plate = p.car_plate.trim().toUpperCase();
+                if(!partsByPlate[plate]) partsByPlate[plate] = [];
+                partsByPlate[plate].push(p);
+            }
+        });
 
-    data.forEach(job => {
+        jobsPartsIndex = { partsByJobId, partsByPlate };
+        indexedPartOrders = allPartOrders;
+    }
+    const { partsByJobId, partsByPlate } = jobsPartsIndex;
+    const pageStart = (jobsPage - 1) * jobsPageSize;
+    data.slice(pageStart, pageStart + jobsPageSize).forEach((job, rowIndex) => {
         let carParts = [];
         if (job.id && partsByJobId[job.id]) {
             carParts = partsByJobId[job.id];
@@ -338,7 +370,7 @@ function renderTable(data) {
         
         // 🌟 1. กำหนดสีพื้นหลัง: ถ้ามีไฮไลท์ให้ใช้สีไฮไลท์ ถ้าไม่มีให้ใช้เทาสลับขาว
         const highlight = (typeof userRowHighlights !== 'undefined') ? userRowHighlights[job.id] : null;
-        const isEvenRow = data.indexOf(job) % 2 !== 0; 
+        const isEvenRow = (pageStart + rowIndex) % 2 !== 0;
         
         let rowBgStyle = '';
         if (highlight && highlight.color) {

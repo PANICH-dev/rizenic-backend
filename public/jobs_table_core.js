@@ -403,10 +403,7 @@ async function deleteJobRow(jobId, carPlate) {
 
         if (res.ok) {
             allJobsData = allJobsData.filter(j => String(j.id) !== String(jobId));
-            const rowToRemove = document.getElementById(`row_${jobId}`);
-            if (rowToRemove) rowToRemove.remove();
-            const currentRowCount = document.querySelectorAll('#jobs_table_body tr[id^="row_"]').length;
-            document.getElementById('row_count').innerText = currentRowCount;
+            applyFilters();
             showToast(`✅ ลบรายการทะเบียน ${carPlate} สำเร็จ`);
         } else {
             const errData = await res.json();
