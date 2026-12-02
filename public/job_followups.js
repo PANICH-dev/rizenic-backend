@@ -6,7 +6,7 @@
  const day=()=>new Intl.DateTimeFormat('en-CA',{timeZone:'Asia/Bangkok',year:'numeric',month:'2-digit',day:'2-digit'}).format(new Date());
  const overdue=row=>row.status!=='closed'&&row.due_date&&String(row.due_date).slice(0,10)<day();
  let dialog,requesting=false;
- const stylesheet=document.createElement('link');stylesheet.rel='stylesheet';stylesheet.href='job_followups.css?v=20261202.2';document.head.append(stylesheet);
+ const stylesheet=document.createElement('link');stylesheet.rel='stylesheet';stylesheet.href='job_followups.css?v=20261202.3';document.head.append(stylesheet);
  const staffReady=window.StaffSession?Promise.resolve():new Promise((resolve,reject)=>{const script=document.createElement('script');script.src='staff_session.js?v=20261126.1';script.onload=resolve;script.onerror=()=>reject(Error('โหลดระบบยืนยันตัวตนไม่สำเร็จ'));document.head.append(script);});
  async function request(url,options={}){await staffReady;return StaffSession.request(url,options);}
  async function authorized(task){await staffReady;try{return await task();}catch(e){if(e.status!==401)throw e;await StaffSession.signIn();return task();}}

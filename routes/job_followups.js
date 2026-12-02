@@ -23,8 +23,8 @@ router.post('/job-followups',async(req,res)=>{try{const employee=await employeeF
 router.get('/job-followups',async(req,res)=>{try{
  const employee=await employeeFor(pool,req),args=[],conditions=['('+scope(employee,args)+')'];
  if(req.query.mine==='true'){args.push(String(employee.employee_id));conditions.push(`(f.assignee_id=$${args.length} OR f.created_by=$${args.length})`);}
- if(req.query.branch&&req.query.branch!=='all'){if(!['navamin','rangsit'].includes(req.query.branch))throw service.fail('สาขาไม่ถูกต้อง');args.push(req.query.branch);conditions.push(`f.branch=${args.length}`);}
- if(req.query.assignee_id){args.push(service.id(req.query.assignee_id));conditions.push(`f.assignee_id=${args.length}`);}
+ if(req.query.branch&&req.query.branch!=='all'){if(!['navamin','rangsit'].includes(req.query.branch))throw service.fail('สาขาไม่ถูกต้อง');args.push(req.query.branch);conditions.push(`f.branch=$${args.length}`);}
+ if(req.query.assignee_id){args.push(service.id(req.query.assignee_id));conditions.push(`f.assignee_id=$${args.length}`);}
  const state=String(req.query.status||'active');
  if(state==='active')conditions.push("f.status<>'closed'");else if(['open','in_progress','review','closed'].includes(state)){args.push(state);conditions.push(`f.status=$${args.length}`);}else if(state!=='all')throw service.fail('สถานะไม่ถูกต้อง');
  if(req.query.job_id){args.push(service.id(req.query.job_id));conditions.push(`f.job_reference=$${args.length}`);}
@@ -34,7 +34,7 @@ router.get('/job-followups',async(req,res)=>{try{
  const where=' WHERE '+conditions.join(' AND ');
  const total=Number((await pool.query('SELECT COUNT(*)::int AS total FROM public.job_followups f'+where,args)).rows[0].total);
  const actorIndex=args.length+1;
- const rows=(await pool.query('SELECT '+names+`,GREATEST(f.version-COALESCE(reads.seen_version,0),0) AS unread_count`+joins+` LEFT JOIN public.job_followup_reads reads ON reads.followup_id=f.id AND reads.employee_id=${actorIndex}`+where+` ORDER BY f.updated_at DESC,f.id DESC LIMIT 50 OFFSET ${actorIndex+1}`,[...args,String(employee.employee_id),(page-1)*50])).rows;
+ const rows=(await pool.query('SELECT '+names+`,GREATEST(f.version-COALESCE(reads.seen_version,0),0) AS unread_count`+joins+` LEFT JOIN public.job_followup_reads reads ON reads.followup_id=f.id AND reads.employee_id=$${actorIndex}`+where+` ORDER BY f.updated_at DESC,f.id DESC LIMIT 50 OFFSET $${actorIndex+1}`,[...args,String(employee.employee_id),(page-1)*50])).rows;
  res.json({rows,total,page,pageSize:50,employee:{id:String(employee.employee_id),name:employee.employee_name,manager:isManager(employee)}});
 }catch(e){error(res,e);}});
 router.get('/job-followups/inbox',async(req,res)=>{try{
