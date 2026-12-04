@@ -95,7 +95,7 @@ function formatSAReport(report){
 }
 function approvalWaitLines(p){
  const counts=p.approval_waiting||{};
- return [['within_three_days','ภายใน 3 วัน'],['over_three_days','รออนุมัติเกิน 3 วัน'],['missing_checkin','ยังไม่เช็กอินเสนอ']]
+ return [['within_three_days','ภายใน 3 วัน'],['over_three_days','รออนุมัติเกิน 3 วัน'],['missing_checkin','ยังไม่ระบุวันที่นำเสนอประกัน']]
   .filter(([key])=>counts[key]>0).map(([key,label])=>'  '+label+': '+counts[key]+' คัน');
 }
 function partsWaitLines(p){return [['waiting','รออะไหล่'],['complete','อะไหล่ครบแล้ว'],['no_order','ยังไม่มีรายการสั่ง']].filter(([key])=>p.parts_waiting?.[key]>0).map(([key,label])=>'  '+label+': '+p.parts_waiting[key]+' คัน');}

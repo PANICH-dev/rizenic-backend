@@ -8,7 +8,7 @@ test('Approval age uses actual Thai event day, not recorded time; day three is w
  assert.match(r.message,/ภายใน 3 วัน: 1 คัน/);assert.match(r.message,/เกิน 3 วัน: 1 คัน/);
 });
 test('Missing submission stays unknown rather than being counted as within three days',()=>{for(const branch of ['Navamin','Rangsit']){
- const r=run([{...base,id:1,service_visit_no:'SV1'}],branch);assert.equal(r.people[0].approval_waiting.missing_checkin,1);assert.equal(r.people[0].approval_waiting.within_three_days,0);assert.match(r.message,/ยังไม่เช็กอินเสนอ: 1 คัน/);assert(!r.message.includes('ภายใน 3 วัน:'));
+ const r=run([{...base,id:1,service_visit_no:'SV1'}],branch);assert.equal(r.people[0].approval_waiting.missing_checkin,1);assert.equal(r.people[0].approval_waiting.within_three_days,0);assert.match(r.message,/ยังไม่ระบุวันที่นำเสนอประกัน: 1 คัน/);assert(!r.message.includes('ภายใน 3 วัน:'));
 }});
 test('Multiple Jobs in one visit wait for all submission confirmations and count once',()=>{
  const rows=[{...base,id:1,service_visit_no:'SV1',insurance_checkin_at:'2026-11-20T05:00:00Z'},{...base,id:2,service_visit_no:'SV1'}];

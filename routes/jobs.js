@@ -1,3 +1,5 @@
+const {ensureInsuranceSubmission,required:requiresInsurance}=require('../services/insurance_submission');
+const {employeeFor}=require('../services/tracking_context');
 const {tableColumns,inProcessCondition}=require('../services/job_table_query');
 const {resolveAssignment,saveAssignment}=require('../services/sa_assignment');
 const express = require('express');
@@ -140,13 +142,13 @@ async function validateCustomerSource(d, reportId) {
 
 router.post('/report', async (req,res)=>{
  try{
-  const d=req.body;const sourceError=await validateCustomerSource(d);if(sourceError)return res.status(400).json({error:sourceError});
+  const d=req.body;const checkinEmployee=requiresInsurance(d.job_status)&&d.insurance_submission?await employeeFor(pool,req):null;const sourceError=await validateCustomerSource(d);if(sourceError)return res.status(400).json({error:sourceError});
   const result=await withBooking(pool,null,d,async(client,next)=>{
    Object.assign(d,next);
    const assignment=await resolveAssignment(client,d);
    if(d.car_plate&&d.contact_date){const duplicate=await client.query('SELECT id FROM rizenicreport WHERE car_plate=$1 AND DATE(contact_date)=DATE($2) LIMIT 1',[d.car_plate,d.contact_date]);if(duplicate.rows.length)throw quotaError('ซ้ำ! ใบงานรถคันนี้สร้างแล้ว');}
    const inserted=await client.query(`INSERT INTO rizenicreport (sa_owner, branch_name, customer_name, phone_number, customer_type, car_brand, car_model, vin_no, qt_no, so_no, bl_no, payment_type, damage_level, main_part_name, main_part_qty, sub_part_name, sub_part_qty, cost_labor, cost_part, cost_external, notes, job_status, target_finish_date, actual_finish_date, delivery_date, contact_date, arrived_date, car_plate, epc_no, part_status, order_part_date, est_part_date, ordered_part_names, department_routing, is_parked, car_color, service_visit_no, customer_source, claim_no) VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, $16, $17, $18, $19, $20, $21, $22, $23, $24, $25, $26, $27, $28, $29, $30, $31, $32, $33, $34, $35, $36, $37, $38, $39) RETURNING id;`, [d.sa_owner || null, d.branch_name || 'สำนักงานใหญ่', d.customer_name || null, d.phone_number || null, d.customer_type || null, d.car_brand || null, d.car_model || null, d.vin_no || null, d.qt_no || null, d.so_no || null, d.bl_no || null, d.payment_type || null, d.damage_level || 'เบา', d.main_part_name || null, d.main_part_qty || 0, d.sub_part_name || null, d.sub_part_qty || 0, d.cost_labor || 0, d.cost_part || 0, d.cost_external || 0, d.notes || null, d.job_status || null, d.target_finish_date || null, d.actual_finish_date || null, d.delivery_date || null, d.contact_date || null, d.arrived_date || null, d.car_plate || null, d.epc_no || null, d.part_status || null, d.order_part_date || null, d.est_part_date || null, d.ordered_part_names || null, d.department_routing || 'รอดำเนินการ', d.is_parked || 'ไม่จอดซ่อม', d.car_color || null, d.service_visit_no || null, d.customer_source || null, d.claim_no || null]);
-   await saveAssignment(client,inserted.rows[0].id,assignment);return inserted;
+   await saveAssignment(client,inserted.rows[0].id,assignment);await ensureInsuranceSubmission(client,inserted.rows[0].id,d.job_status,d.insurance_submission,checkinEmployee);return inserted;
   });
   res.status(201).json({success:true,insertedId:result.rows[0].id});
  }catch(error){res.status(error.status||500).json({error:error.message});}
@@ -154,8 +156,8 @@ router.post('/report', async (req,res)=>{
 
 router.put('/report/:id',async(req,res)=>{
  try{
-  const d=req.body;const sourceError=await validateCustomerSource(d,req.params.id);if(sourceError)return res.status(400).json({error:sourceError});
-  await withBooking(pool,req.params.id,d,async(client,next)=>{Object.assign(d,next);const assignment=await resolveAssignment(client,d);await client.query(`UPDATE rizenicreport SET sa_owner=$1, branch_name=$2, customer_name=$3, phone_number=$4, customer_type=$5, car_brand=$6, car_model=$7, vin_no=$8, qt_no=$9, so_no=$10, bl_no=$11, payment_type=$12, damage_level=$13, main_part_name=$14, main_part_qty=$15, sub_part_name=$16, sub_part_qty=$17, cost_labor=$18, cost_part=$19, cost_external=$20, notes=$21, job_status=$22, target_finish_date=$23, actual_finish_date=$24, delivery_date=$25, contact_date=$26, arrived_date=$27, car_plate=$28, station_kho=$29, station_pou=$30, station_puan=$31, station_pon=$32, station_prak=$33, station_kat=$34, station_qc=$35, station_mag=$36, station_kraj=$37, station_film=$38, station_pak=$39, station_ready=$40, repair_notes=$41, repair_finish_date=$42, epc_no=$43, part_status=$44, order_part_date=$45, est_part_date=$46, ordered_part_names=$47, department_routing=$48, is_parked=$49, claim_no=$50, car_color=COALESCE($51,car_color),service_visit_no=COALESCE($52,service_visit_no),customer_source=COALESCE($53,customer_source) WHERE id=$54;`, [d.sa_owner || null, d.branch_name || 'สำนักงานใหญ่', d.customer_name || null, d.phone_number || null, d.customer_type || null, d.car_brand || null, d.car_model || null, d.vin_no || null, d.qt_no || null, d.so_no || null, d.bl_no || null, d.payment_type || null, d.damage_level || 'เบา', d.main_part_name || null, d.main_part_qty || 0, d.sub_part_name || null, d.sub_part_qty || 0, d.cost_labor || 0, d.cost_part || 0, d.cost_external || 0, d.notes || null, d.job_status || null, d.target_finish_date || null, d.actual_finish_date || null, d.delivery_date || null, d.contact_date || null, d.arrived_date || null, d.car_plate || null, d.station_kho || false, d.station_pou || false, d.station_puan || false, d.station_pon || false, d.station_prak || false, d.station_kat || false, d.station_qc || false, d.station_mag || false, d.station_kraj || false, d.station_film || false, d.station_pak || false, d.station_ready || false, d.repair_notes || null, d.repair_finish_date || null, d.epc_no || null, d.part_status || null, d.order_part_date || null, d.est_part_date || null, d.ordered_part_names || null, d.department_routing || 'รอดำเนินการ', d.is_parked || 'ไม่จอดซ่อม', d.claim_no || null, d.car_color ?? null, d.service_visit_no ?? null, d.customer_source ?? null, req.params.id]);await saveAssignment(client,req.params.id,assignment);});
+  const d=req.body;const checkinEmployee=requiresInsurance(d.job_status)&&d.insurance_submission?await employeeFor(pool,req):null;const sourceError=await validateCustomerSource(d,req.params.id);if(sourceError)return res.status(400).json({error:sourceError});
+  await withBooking(pool,req.params.id,d,async(client,next)=>{Object.assign(d,next);const assignment=await resolveAssignment(client,d);await client.query(`UPDATE rizenicreport SET sa_owner=$1, branch_name=$2, customer_name=$3, phone_number=$4, customer_type=$5, car_brand=$6, car_model=$7, vin_no=$8, qt_no=$9, so_no=$10, bl_no=$11, payment_type=$12, damage_level=$13, main_part_name=$14, main_part_qty=$15, sub_part_name=$16, sub_part_qty=$17, cost_labor=$18, cost_part=$19, cost_external=$20, notes=$21, job_status=$22, target_finish_date=$23, actual_finish_date=$24, delivery_date=$25, contact_date=$26, arrived_date=$27, car_plate=$28, station_kho=$29, station_pou=$30, station_puan=$31, station_pon=$32, station_prak=$33, station_kat=$34, station_qc=$35, station_mag=$36, station_kraj=$37, station_film=$38, station_pak=$39, station_ready=$40, repair_notes=$41, repair_finish_date=$42, epc_no=$43, part_status=$44, order_part_date=$45, est_part_date=$46, ordered_part_names=$47, department_routing=$48, is_parked=$49, claim_no=$50, car_color=COALESCE($51,car_color),service_visit_no=COALESCE($52,service_visit_no),customer_source=COALESCE($53,customer_source) WHERE id=$54;`, [d.sa_owner || null, d.branch_name || 'สำนักงานใหญ่', d.customer_name || null, d.phone_number || null, d.customer_type || null, d.car_brand || null, d.car_model || null, d.vin_no || null, d.qt_no || null, d.so_no || null, d.bl_no || null, d.payment_type || null, d.damage_level || 'เบา', d.main_part_name || null, d.main_part_qty || 0, d.sub_part_name || null, d.sub_part_qty || 0, d.cost_labor || 0, d.cost_part || 0, d.cost_external || 0, d.notes || null, d.job_status || null, d.target_finish_date || null, d.actual_finish_date || null, d.delivery_date || null, d.contact_date || null, d.arrived_date || null, d.car_plate || null, d.station_kho || false, d.station_pou || false, d.station_puan || false, d.station_pon || false, d.station_prak || false, d.station_kat || false, d.station_qc || false, d.station_mag || false, d.station_kraj || false, d.station_film || false, d.station_pak || false, d.station_ready || false, d.repair_notes || null, d.repair_finish_date || null, d.epc_no || null, d.part_status || null, d.order_part_date || null, d.est_part_date || null, d.ordered_part_names || null, d.department_routing || 'รอดำเนินการ', d.is_parked || 'ไม่จอดซ่อม', d.claim_no || null, d.car_color ?? null, d.service_visit_no ?? null, d.customer_source ?? null, req.params.id]);await saveAssignment(client,req.params.id,assignment);await ensureInsuranceSubmission(client,req.params.id,d.job_status,d.insurance_submission,checkinEmployee);});
   res.json({success:true});
  }catch(error){res.status(error.status||500).json({error:error.message});}
 });
@@ -165,7 +167,8 @@ router.put('/report/:id/station',async(req,res)=>{
  const allowed=['station_kho','station_pou','station_puan','station_pon','station_prak','station_kat','station_qc','station_mag','station_kraj','station_film','station_pak','station_ready','repair_notes','repair_finish_date','job_status','department_routing','target_finish_date','delivery_date','main_part_name','sub_part_name','main_part_qty','sub_part_qty'];
  const patch={};for(const key of allowed)if(Object.hasOwn(req.body,key)){let value=req.body[key];if(key.startsWith('station_')){if(typeof value!=='boolean')throw quotaError('ค่าสถานีต้องเป็น true หรือ false');}else if(['main_part_qty','sub_part_qty'].includes(key)){if(!Number.isSafeInteger(value)||value<0)throw quotaError('จำนวนชิ้นงานต้องเป็นจำนวนเต็มตั้งแต่ 0 ขึ้นไป');}else if(value!==null&&typeof value!=='string')throw quotaError('รูปแบบข้อมูลไม่ถูกต้อง');patch[key]=value===''?null:value;}
  if(!Object.keys(patch).length)throw quotaError('ไม่มีข้อมูลที่อนุญาตให้อัปเดต');
- await withBooking(pool,req.params.id,previous=>({...previous,...Object.fromEntries(['target_finish_date','delivery_date','main_part_qty','sub_part_qty'].filter(k=>Object.hasOwn(patch,k)).map(k=>[k,patch[k]]))}),(client,next)=>{
+ await withBooking(pool,req.params.id,previous=>({...previous,...Object.fromEntries(['target_finish_date','delivery_date','main_part_qty','sub_part_qty'].filter(k=>Object.hasOwn(patch,k)).map(k=>[k,patch[k]]))}),async(client,next)=>{
+ await ensureInsuranceSubmission(client,req.params.id,patch.job_status);
  for(const key of ['target_finish_date','delivery_date'])if(Object.hasOwn(patch,key))patch[key]=next[key];
  const keys=Object.keys(patch),values=keys.map(k=>patch[k]);values.push(req.params.id);
  return client.query('UPDATE rizenicreport SET '+keys.map((k,i)=>k+'=$'+(i+1)).join(',')+' WHERE id=$'+values.length,values);
@@ -193,12 +196,16 @@ router.put('/report/:id/fast-date', async (req, res) => {
       return res.json({success:true});
     }
     if (field === 'job_status') {
-        const statusRes = await pool.query('SELECT department FROM rizenicstatusmaster WHERE status_name = $1', [value]);
+        await quotaTransaction(pool,async client=>{
+        await ensureInsuranceSubmission(client,req.params.id,value);
+        const statusRes = await client.query('SELECT department FROM rizenicstatusmaster WHERE status_name = $1', [value]);
         if (statusRes.rows.length > 0) {
             const newDepartment = statusRes.rows[0].department;
-            await pool.query(`UPDATE rizenicreport SET job_status = $1, department_routing = $2 WHERE id = $3`, [value, newDepartment, req.params.id]);
-            return res.json({ success: true, department_routing: newDepartment });
+            await client.query(`UPDATE rizenicreport SET job_status = $1, department_routing = $2 WHERE id = $3`, [value, newDepartment, req.params.id]);
+            return newDepartment;
         }
+        await client.query('UPDATE rizenicreport SET job_status=$1 WHERE id=$2',[safeValue,req.params.id]);
+        }).then(department=>res.json({success:true,...(department?{department_routing:department}:{})}));return;
     }
     await pool.query(`UPDATE rizenicreport SET ${field} = $1 WHERE id = $2`, [safeValue, req.params.id]);
     res.json({ success: true });

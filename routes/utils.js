@@ -1,3 +1,4 @@
+const {ensureInsuranceSubmission}=require('../services/insurance_submission');
 const express = require('express');
 const router = express.Router();
 const pool = require('../config/db');
@@ -20,6 +21,7 @@ router.post('/sync-dynamic', async (req, res) => {
             if(targetTable==='rizenicreport'){
                 let previous=null;
                 if(primaryKey&&row[primaryKey]!=null){const match=await client.query(`SELECT id FROM rizenicreport WHERE "${primaryKey.toLowerCase()}"=$1 LIMIT 1`,[row[primaryKey]]);if(match.rows.length)previous=await loadBooking(client,match.rows[0].id);}
+                await ensureInsuranceSubmission(client,previous?.id,row.job_status);
                 const next=booking({...previous,...row});await validateQuota(client,previous,next,previous?.id||null);
                 for(const field of ['branch_name','arrived_date','target_finish_date','delivery_date','main_part_qty','sub_part_qty'])if(Object.hasOwn(row,field)||!previous)row[field]=next[field];
             }

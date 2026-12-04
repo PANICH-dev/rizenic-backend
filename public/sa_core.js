@@ -753,8 +753,9 @@ async function submitSaForm(event) {
     const method = editId ? 'PUT' : 'POST';
 
     try {
-        const response = await fetch(url, { method, headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(formData) });
+        const response = await fetch(url, { method, headers: { 'Content-Type': 'application/json', ...(formData.insurance_submission?{Authorization:'Bearer '+sessionStorage.getItem('employee_session')}:{}) }, body: JSON.stringify(formData) });
         if (!response.ok) {
+            if(response.status===401&&formData.insurance_submission)sessionStorage.removeItem('employee_session');
             const errData = await response.json();
             alert(`❌ บันทึกล้มเหลว:\n\n` + (errData.error || 'โปรดตรวจสอบอีกครั้ง'));
             if (btnSubmit) {

@@ -12,7 +12,7 @@ function quotaPool(initial=[],quotas=[]){
    if(sql==='COMMIT'){for(const [id,row]of staged)jobs.set(id,row);client.release();return{rows:[]};}
    if(sql==='ROLLBACK'){staged.clear();client.release();return{rows:[]};}
    if(sql.includes('pg_advisory_xact_lock')){unlock=await acquire();return{rows:[]};}
-   if(sql.startsWith('SELECT id,branch_name')){const row=rows().get(String(params[0]));return{rows:row?[{...row}]:[]};}
+   if(sql.startsWith('SELECT id,branch_name')||sql.startsWith('SELECT id,insurance_checkin_at')){const row=rows().get(String(params[0]));return{rows:row?[{...row}]:[]};}
    if(sql.startsWith('SELECT * FROM rizenic_quotas'))return{rows:quotas.filter(q=>q.branch_name===params[0]).sort((a,b)=>b.id-a.id)};
    if(sql.includes('COUNT(*) FILTER')){
     const [branch,day,exclude]=params,result={arrived:0,target:0,delivery:0,main:0,sub:0};

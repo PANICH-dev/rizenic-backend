@@ -144,12 +144,46 @@
   form.onsubmit=event=>event.preventDefault();dialog.oncancel=event=>{event.preventDefault();finish('back');};
   dialog.onclose=()=>{if(!settled){rollbackPending=null;resolveChoice(false);}if(rollbackDialog===dialog)rollbackDialog=null;dialog.remove();};document.body.append(dialog);dialog.showModal();return rollbackPending;
  }
+ let insuranceChoice=null,insurancePending=null,insuranceDialog=null;
+ function insuranceContext(){return JSON.stringify([document.getElementById('sa_report_id')?.value||'',document.getElementById('sa_owner_input')?.value||'']);}
+ function requireInsurance(){
+  if(job?.insurance_checkin_at)return Promise.resolve(true);
+  const context=insuranceContext();
+  if(insuranceChoice?.context===context)return Promise.resolve(true);
+  if(insurancePending)return insurancePending;
+  const dialog=document.createElement('dialog');insuranceDialog=dialog;dialog.className='sa-checkin-dialog';
+  const form=document.createElement('form');dialog.append(form);
+  const title=document.createElement('h3');title.textContent='เช็กอินนำเสนอประกันก่อนรออนุมัติ';form.append(title);
+  const note=document.createElement('p');note.textContent='ต้องระบุวันที่นำเสนอประกันจริง เช็กอินจะถูกบันทึกพร้อมสถานะเมื่อกดบันทึกใบงาน';form.append(note);
+  const label=document.createElement('label');label.textContent='วันที่นำเสนอประกันจริง';const date=document.createElement('input');date.type='date';date.required=true;date.max=today();label.append(date);form.append(label);
+  const error=document.createElement('p');error.className='sa-checkin-error';error.setAttribute('role','alert');form.append(error);
+  const actions=document.createElement('div');actions.className='sa-checkin-dialog-actions';form.append(actions);
+  const back=document.createElement('button');back.type='button';back.textContent='ยกเลิกเปลี่ยนสถานะ';actions.append(back);
+  const confirm=document.createElement('button');confirm.type='submit';confirm.textContent='ยืนยันวันที่นำเสนอ';actions.append(confirm);
+  let resolveChoice,settled=false;insurancePending=new Promise(resolve=>resolveChoice=resolve);
+  const finish=ok=>{settled=true;insurancePending=null;resolveChoice(ok);dialog.close();};back.onclick=()=>finish(false);
+  dialog.oncancel=event=>{event.preventDefault();finish(false);};
+  form.onsubmit=event=>{event.preventDefault();if(!date.value||date.value>today()){error.textContent='เลือกวันที่นำเสนอจริง โดยต้องไม่เกินวันนี้';return;}if(context!==insuranceContext()){error.textContent='ใบงานหรือ SA เปลี่ยน กรุณายกเลิกแล้วเลือกสถานะใหม่';return;}insuranceChoice={context,date:date.value};finish(true);};
+  dialog.onclose=()=>{if(!settled){insurancePending=null;resolveChoice(false);}if(insuranceDialog===dialog)insuranceDialog=null;dialog.remove();};document.body.append(dialog);dialog.showModal();return insurancePending;
+ }
  async function onStatusChange(value){
   if(deliveryCodes.has(statusCode(value)))rollbackDecision=null;
   if(!await chooseRollback(value))return;
-  if(statusCode(value)===3)askCheckin('insurance');
+  if(statusCode(value)!==3){insuranceChoice=null;return;}
+  if(!await requireInsurance()){const select=document.getElementById('job_status');if(select)select.value=job?.job_status||'';if(typeof window.autoMapRouting==='function')window.autoMapRouting();}
  }
- async function beforeJobSave(data){return chooseRollback(data.job_status);}
+ async function beforeJobSave(data){
+  if(!await chooseRollback(data.job_status))return false;
+  delete data.insurance_submission;
+  if(statusCode(data.job_status)!==3||job?.insurance_checkin_at)return true;
+  if(!await requireInsurance())return false;
+  try{
+   if(!window.StaffSession)throw Error('กรุณาโหลดหน้าใหม่เพื่อยืนยันตัวตน');
+   if(!sessionStorage.getItem('employee_session'))await StaffSession.signIn();
+   if(insuranceChoice?.context!==insuranceContext())throw Error('ข้อมูลใบงานเปลี่ยน กรุณายืนยันเช็กอินอีกครั้ง');
+   data.insurance_submission={date:insuranceChoice.date};return true;
+  }catch(error){alert(error.message);return false;}
+ }
 
  async function afterJobSaved(id){
   try{
@@ -163,10 +197,10 @@
     if(!cancelled)throw Error('เช็กอินส่งมอบยังไม่ได้ยกเลิก กรุณาตรวจสอบแล้วกดยกเลิกอีกครั้ง');
    }
    if(deliveryCodes.has(statusCode(job.job_status)))askCheckin('delivery');
-   else if(statusCode(job.job_status)===3)askCheckin('insurance');
+   else if(statusCode(job.job_status)===3&&!job.insurance_checkin_at)await requireInsurance();
   }catch(error){alert('ใบงานบันทึกแล้ว แต่ตรวจเช็กอินไม่สำเร็จ: '+error.message);}
  }
- window.SAActivity={beforeJobSave,onStatusChange,afterJobSaved,checkin,cancelCheckin,paint,setJob(value){if(rollbackDialog?.open)rollbackDialog.close();rollbackDecision=null;if(reconciliationDialog?.open)reconciliationDialog.close();job=value;document.querySelectorAll('.insurance-event-date').forEach(input=>input.value='');showSource(value?.customer_source||'');paint();},getJob(){return job;}};
+ window.SAActivity={beforeJobSave,onStatusChange,afterJobSaved,checkin,cancelCheckin,paint,setJob(value){insuranceChoice=null;if(insuranceDialog?.open)insuranceDialog.close();if(rollbackDialog?.open)rollbackDialog.close();rollbackDecision=null;if(reconciliationDialog?.open)reconciliationDialog.close();job=value;document.querySelectorAll('.insurance-event-date').forEach(input=>input.value='');showSource(value?.customer_source||'');paint();},getJob(){return job;}};
  document.addEventListener('DOMContentLoaded',async()=>{
   paint();
   try{const response=await fetch('/api/customer-sources',{cache:'no-store'});const result=await response.json();if(!response.ok)throw Error(result.error||'โหลดแหล่งที่มาไม่สำเร็จ');sources=result;showSource(job?.customer_source||'');}
