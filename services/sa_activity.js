@@ -16,10 +16,18 @@ function buildVehicleReport(jobs,date,branch){
  const monthStart=date.slice(0,7)+'-01',people=new Map(),pending=[];
  const person=name=>{name=String(name||'').trim()||'ไม่ระบุ SA';if(!people.has(name))people.set(name,{sa:name,...Object.fromEntries(METRICS.map(key=>[key,{today:0,month:0}])),pending:0,in_hand:0,on_time:0,late:0,unknown_target:0,overdue:0,sources:[]});return people.get(name);};
  function add(name,kind,day){if(!day||day<monthStart||day>date)return null;const p=person(name);p[kind].month++;if(day===date)p[kind].today++;return p;}
+ // Credit the first contact once per service visit; later Jobs do not create another customer receipt.
+ for(const visit of groupVehicleVisits(jobs)){
+  const contacts=visit.filter(j=>dateOnly(j.contact_date)).sort((a,b)=>dateOnly(a.contact_date).localeCompare(dateOnly(b.contact_date))||Number(a.id)-Number(b.id));
+  const first=contacts[0];if(!first)continue;
+  const p=add(owner(first),'received',dateOnly(first.contact_date));if(!p)continue;
+  const sourceJob=String(first.customer_source||'').trim()?first:contacts.find(j=>dateOnly(j.contact_date)<=date&&String(j.customer_source||'').trim());
+  const name=String(sourceJob?.customer_source||'').trim()||'ไม่ระบุ';
+  let source=p.sources.find(x=>x.name===name);if(!source){source={name,today:0,month:0};p.sources.push(source);}
+  source.month++;if(dateOnly(first.contact_date)===date)source.today++;
+ }
  const active=jobs.filter(job=>!cancelled(job));
  for(const job of jobs){
-  const p=add(owner(job),'received',dateOnly(job.contact_date));
-  if(p){const name=String(job.customer_source||'').trim()||'ไม่ระบุ';let source=p.sources.find(x=>x.name===name);if(!source){source={name,today:0,month:0};p.sources.push(source);}source.month++;if(dateOnly(job.contact_date)===date)source.today++;}
   const finish=dateOnly(job.repair_finish_date),target=dateOnly(job.target_finish_date),completed=add(owner(job),'completed',finish);
   if(completed){if(!target)completed.unknown_target++;else if(finish<=target)completed.on_time++;else completed.late++;}
   if(target&&target<date&&(!finish||finish>date)&&!DELIVERED.has(String(job.job_status||'').trim())&&String(job.job_status||'').trim()!=='22.ปิดงาน'&&!cancelled(job))person(owner(job)).overdue++;
@@ -53,7 +61,11 @@ function buildVehicleReport(jobs,date,branch){
  return {...report,message:formatSAReport(report)};
 }
 function formatSAReport(report){
- const lines=['📊 ผลงาน SA — '+(report.branch==='Navamin'?'นวมินทร์':'รังสิต'),'ประจำวันที่ '+report.date,'ตัวเลข: วันนี้ / สะสมเดือนถึงวันที่รายงาน','งานในมือ / ยอดรอเสนอค้าง: ทั้งหมด ณ ปัจจุบัน',''];
+ const instant=new Date(report.date+'T00:00:00+07:00');
+ const thaiDate=new Intl.DateTimeFormat('th-TH',{day:'numeric',month:'long',year:'numeric',timeZone:'Asia/Bangkok'}).format(instant);
+ const month=new Intl.DateTimeFormat('th-TH',{month:'long',year:'numeric',timeZone:'Asia/Bangkok'}).format(instant);
+ const lines=['📊 ผลงาน SA — '+(report.branch==='Navamin'?'นวมินทร์':'รังสิต'),'ประจำวันที่ '+thaiDate,'วันนี้ = ผลงานเฉพาะวันที่รายงาน','สะสมเดือน = รวมวันที่ 1–'+Number(report.date.slice(8,10))+' '+month,'งานในมือ / รอเสนอค้าง = งานค้างทั้งหมด ณ ปัจจุบัน','รับลูกค้า / เข้าจอด / ส่งมอบ: นับคันต่อรอบบริการ หลาย Job ไม่นับซ้ำ',''];
+ const period=(label,value)=>label+': วันนี้ '+value.today+' คัน | สะสมเดือน '+value.month+' คัน';
  const visible=report.people.filter(personHasData);if(!visible.length)lines.push('ไม่มีผลงานหรือรายการค้าง');
  for(const p of visible){
   lines.push('👤 '+p.sa);
@@ -61,12 +73,12 @@ function formatSAReport(report){
   if(p.pending)lines.push('รอเสนอประกันค้างทั้งหมด: '+p.pending+' คัน');
   if(p.insurance.today)lines.push('เสนอวันนี้: '+p.insurance.today+' คัน');
   if(p.received.today||p.received.month){
-   lines.push('รับลูกค้า (ใบงาน): '+p.received.today+' / '+p.received.month);
+   lines.push(period('รับลูกค้า',p.received));
    const sources=[...p.sources].sort((a,b)=>(a.name==='ไม่ระบุ')-(b.name==='ไม่ระบุ')||a.name.localeCompare(b.name,'th'));
-   for(const source of sources)if(source.today||source.month)lines.push('  '+(source.name==='ไม่ระบุ'?'ไม่ระบุแหล่งที่มา':source.name)+': '+source.today+' / '+source.month);
+   for(const source of sources)if(source.today||source.month)lines.push('  '+period(source.name==='ไม่ระบุ'?'ไม่ระบุแหล่งที่มา':source.name,source));
   }
-  if(p.arrival.today||p.arrival.month)lines.push('รถเข้าจอด: '+p.arrival.today+' / '+p.arrival.month+' คัน');
-  if(p.delivery.today||p.delivery.month)lines.push('ส่งมอบรถ: '+p.delivery.today+' / '+p.delivery.month+' คัน');
+  if(p.arrival.today||p.arrival.month)lines.push(period('รถเข้าจอด',p.arrival));
+  if(p.delivery.today||p.delivery.month)lines.push(period('ส่งมอบรถ',p.delivery));
   if(p.overdue)lines.push('ค้างเกินกำหนดซ่อม: '+p.overdue+' ใบงาน');
   lines.push('');
  }
