@@ -1,8 +1,9 @@
-const {loadWorkspace}=require('../services/parts_workspace');
+const {loadWorkspace,loadOrders}=require('../services/parts_workspace');
 const express = require('express');
 const router = express.Router();
 const pool = require('../config/db');
 
+router.get('/parts-workspace/orders',async(req,res)=>{res.set('Cache-Control','no-store');try{const ids=String(req.query.ids||'').split(',').filter(Boolean);res.json({orders:await loadOrders(pool,req.query.branch,ids)});}catch(e){res.status(e.status||500).json({error:e.status?e.message:'โหลดรายละเอียดอะไหล่ไม่สำเร็จ'});}});
 router.get('/parts-workspace',async(req,res)=>{res.set('Cache-Control','no-store');try{res.json(await loadWorkspace(pool,req.query.branch));}catch(e){res.status(e.status||500).json({error:e.status?e.message:'โหลดรายการอะไหล่ไม่สำเร็จ กรุณาลองใหม่'});}});
 router.get('/parts', async (req, res) => { try { const result = await pool.query(`SELECT m.*, l.location, l.safety_stock FROM rizenicpartsmaster m LEFT JOIN rizenic_part_locations l ON m.part_no = l.part_no AND l.branch_name = $1 ORDER BY m.part_name ASC`, [req.query.branch || 'สำนักงานใหญ่']); res.json(result.rows); } catch (e) { res.status(500).json({ error: e.message }); } });
 router.get('/parts/check/:part_no', async (req, res) => { try { const result = await pool.query(`SELECT m.*, l.location, l.safety_stock FROM rizenicpartsmaster m LEFT JOIN rizenic_part_locations l ON m.part_no = l.part_no AND l.branch_name = $2 WHERE m.part_no = $1 LIMIT 1`, [req.params.part_no, req.query.branch || 'สำนักงานใหญ่']); res.json(result.rows[0] || null); } catch (e) { res.status(500).json({ error: e.message }); } });

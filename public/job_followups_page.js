@@ -23,7 +23,8 @@
  $('followup-branch').onchange=$('followup-assignee').onchange=()=>{page=1;load();};
  $('followup-prev').onclick=()=>{page=Math.max(1,page-1);load();};$('followup-next').onclick=()=>{page++;load();};
  $('followup-auth').onclick=async()=>{try{await StaffSession.signIn();load();}catch(e){$('followup-error').textContent=e.message;}};
- window.addEventListener('job-followups-changed',load);window.addEventListener('job-followups-read',load);
+ let listDirty=false;const refreshList=()=>{if(document.querySelector('dialog.followup-dialog[open]')){listDirty=true;return;}listDirty=false;load();};
+ window.addEventListener('job-followups-changed',refreshList);window.addEventListener('job-followups-read',refreshList);document.addEventListener('close',()=>{if(listDirty)setTimeout(refreshList,0);},true);
  if(sessionStorage.getItem('isLoggedIn')!=='true'){$('followup-error').textContent='กรุณาเข้าสู่ระบบพนักงานที่หน้าใบงานก่อน';return;}
  if(jobId){$('followup-job-tools').hidden=false;$('followup-job-title').textContent='ห้องสนทนาใบงาน #'+jobId;$('followup-new-case').onclick=()=>JobFollowups.create(jobId);}
  if(sessionStorage.getItem('employee_session'))load();else $('followup-error').textContent='กดยืนยันตัวตนพนักงานเพื่อใช้งาน ข้อมูลเดิมในหน้าใบงานจะไม่ถูกลบ';

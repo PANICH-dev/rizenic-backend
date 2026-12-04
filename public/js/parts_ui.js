@@ -78,7 +78,9 @@ window.initResizableColumns = function(tableId) {
     });
 };
 
-function renderSAAlerts() {
+let partsRenderVersion=0;
+async function renderSAAlerts() {
+    const version=++partsRenderVersion;
     const tbody = document.getElementById('sa_alerts_body');
     const badge = document.getElementById('alert_count');
     if(!tbody) return;
@@ -92,7 +94,7 @@ function renderSAAlerts() {
             const isPartsDept = job.department_routing === 'อะไหล่';
             const isWaitingParts = st.includes('สั่งอะไหล่') || st.includes('รอรถเข้าซ่อม') || st.includes('รออะไหล่');
 
-            const hasPartOrders = partsByJob.has(String(jobId));
+            const hasPartOrders = Number(job.parts_order_count)>0||partsByJob.has(String(jobId));
 
             if (isPartsDept || isWaitingParts || hasPartOrders) {
                 jobsToDisplay.push(job);
@@ -111,7 +113,10 @@ function renderSAAlerts() {
         badge.classList.remove('hidden');
     }
 
-    tbody.innerHTML = pagePartsRows('alert',jobsToDisplay).map(job => {
+    const visibleJobs=pagePartsRows('alert',jobsToDisplay);
+    try{await ensurePageOrders(visibleJobs.map(j=>j.id));}catch(error){showToast(error.message,'error');return;}
+    if(version!==partsRenderVersion)return;
+    tbody.innerHTML = visibleJobs.map(job => {
         const jobId = job.report_id || job.id; 
         const plate = job.car_plate || 'ไม่ระบุทะเบียน';
         const arrDate = AppDates.date(job.arrived_date||job.contact_date,'-');
@@ -222,7 +227,7 @@ window.deleteAlertPartRow = async function(btn, partId) {
 // โต๊ะคีย์ Modal
 // ------------------------------------------
 async function openAlertModal(jobId, plate) {
-    try{await ensureMaster();await fetchPartStatuses();}catch(error){showToast(error.message,'error');return;}
+    try{await ensurePageOrders([jobId]);await ensureMaster();await fetchPartStatuses();}catch(error){showToast(error.message,'error');return;}
     modalPartFilters={};
     const mainJob = (typeof allReports !== 'undefined') ? allReports.find(j => String(j.id) === String(jobId) || String(j.report_id) === String(jobId)) : null;
 
