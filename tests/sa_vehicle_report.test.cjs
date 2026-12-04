@@ -41,7 +41,7 @@ test('Every eligible arrival status remains counted after the vehicle leaves, pa
 test('Report places sources under receipts, hides completed/quality figures and keeps only open overdue work',()=>{
  const r=report([{...base,id:1,job_status:'10.กำลังซ่อม',contact_date:'2026-11-01',customer_source:'ออนไลน์',target_finish_date:'2026-11-24'},{...base,id:2,car_plate:'OTHER',vin_no:'',service_visit_no:'OTHER',sa_owner:'เสร็จแล้วเท่านั้น',job_status:'11.รถซ่อมเสร็จรอส่งมอบ',arrived_date:'2026-10-01',repair_finish_date:'2026-11-25',target_finish_date:'2026-11-24'}]);
  assert.equal(r.people.find(p=>p.sa==='เสร็จแล้วเท่านั้น').in_hand,1);
- assert(r.message.includes('ซ่อมเกินกำหนด: 1 คัน'));assert(!r.message.includes('ซ่อมเสร็จ'));assert(!r.message.includes('ตรงกำหนด'));assert(!r.message.includes('ล่าช้า'));
+ assert(r.message.includes('เลยกำหนด: เสร็จ 1 คัน'));assert(!r.message.includes('ซ่อมเสร็จ'));assert(!r.message.includes('ตรงกำหนด'));assert(!r.message.includes('ล่าช้า'));
  assert(r.message.indexOf('รับลูกค้า')<r.message.indexOf('ออนไลน์'));assert(r.message.indexOf('ออนไลน์')<r.message.indexOf('รถเข้าจอด'));
  assert(r.message.includes('งานค้าง = ยอดปัจจุบัน • หน่วย: คัน'));
 });

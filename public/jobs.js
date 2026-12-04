@@ -138,7 +138,18 @@ function onBranchChange() {
     filterDataByBranch();
 }
 
+function syncSABranchFilter(){
+    const header=document.getElementById('branch_filter'),local=document.getElementById('sa_branch_filter');
+    if(!header||!local)return;
+    local.innerHTML=header.innerHTML;local.value=header.value;local.disabled=header.disabled;
+}
+function onSABranchChange(value){
+    const header=document.getElementById('branch_filter');if(!header)return;
+    if(!header.disabled)header.value=value;
+    onBranchChange();
+}
 function filterDataByBranch() {
+    syncSABranchFilter();
     if (selectedBranchFilter === 'ALL') allJobsData = masterJobsData;
     else allJobsData = masterJobsData.filter(d => d.branch_name === selectedBranchFilter);
     

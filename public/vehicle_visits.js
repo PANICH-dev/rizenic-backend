@@ -17,16 +17,20 @@
   for(const j of jobs){const date=day(j.arrived_date),matches=known.get(JSON.stringify([branch(j),vehicle(j),date])),visit=normalize(j.service_visit_no)||(matches?.size===1?[...matches][0]:'');const round=visit?'VISIT:'+visit:date?'ARRIVAL:'+date:day(j.contact_date)?'CONTACT:'+day(j.contact_date):'JOB:'+j.id;const key=JSON.stringify([branch(j),vehicle(j),round]);if(!visits.has(key))visits.set(key,[]);visits.get(key).push(j);}
   return [...visits.values()];
  }
+ function overdueCandidates(visit,kind,asOf){
+  const live=visit.filter(j=>!terminal(j));if(!live.length||live.some(delivered))return [];
+  if(kind==='arrival'&&live.some(arrived))return [];
+  const field=kind==='arrival'?'arrived_date':'delivery_date';
+  return live.filter(j=>active(j)&&day(j[field])&&day(j[field])<asOf);
+ }
  function overdue(jobs,selected,kind,asOf,visits=group(jobs)){
-  const ids=new Set(selected.map(j=>String(j.id))),result=[];
+  const ids=new Set(selected.map(j=>String(j.id))),result=[],field=kind==='arrival'?'arrived_date':'delivery_date';
   for(const visit of visits){
-   const live=visit.filter(j=>!terminal(j));if(live.some(delivered)||!live.length)continue;
-   if(kind==='arrival'&&live.some(arrived))continue;
-   const field=kind==='arrival'?'arrived_date':'delivery_date';
-   const pending=live.filter(j=>ids.has(String(j.id))&&active(j)&&day(j[field])&&day(j[field])<asOf).sort((a,b)=>day(a[field]).localeCompare(day(b[field]))||Number(a.id)-Number(b.id));
+   const pending=overdueCandidates(visit,kind,asOf).filter(j=>ids.has(String(j.id))).sort((a,b)=>day(a[field]).localeCompare(day(b[field]))||Number(a.id)-Number(b.id));
    if(pending.length)result.push(pending[0]);
   }
   return result;
  }
- return {group,day,eventDay,validDay,code,terminal,delivered,arrived,active,overdue};
+
+ return {group,day,eventDay,validDay,code,terminal,delivered,arrived,active,overdue,overdueCandidates};
 });
