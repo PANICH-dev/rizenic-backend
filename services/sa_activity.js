@@ -85,23 +85,31 @@ function formatSAReport(report){
  const month=new Intl.DateTimeFormat('th-TH',{month:'short',timeZone:'Asia/Bangkok'}).format(instant);
  const lines=['📊 ผลงาน SA — '+(report.branch==='Navamin'?'นวมินทร์':'รังสิต'),'ประจำวันที่ '+thaiDate,'เดือนนี้: 1–'+Number(report.date.slice(8,10))+' '+month,'งานค้าง = ยอดปัจจุบัน • หน่วย: คัน',''];
  const period=(label,value)=>label+': วันนี้ '+value.today+' | เดือนนี้ '+value.month+' คัน';
+ // Bound list rows for a narrow LINE bubble; keep each label/count pair together.
+ const listRows=items=>{
+  let row='';
+  for(const item of items){const next=row?row+' • '+item:item;if(row&&Array.from('  '+next).length>28){lines.push('  '+row);row=item;}else row=next;}
+  if(row)lines.push('  '+row);
+ };
  const visible=report.people.filter(personHasData);if(!visible.length)lines.push('ไม่มีผลงานหรือรายการค้าง');
  for(const p of visible){
-  lines.push('👤 '+p.sa);
+  lines.push('━━━━━━━━━━━━','👤 '+p.sa);
   if(p.in_hand)lines.push('งานในมือ: '+p.in_hand+' คัน');
 
   if(p.insurance.today)lines.push('เสนอวันนี้: '+p.insurance.today+' คัน');
+  if(p.received.today||p.received.month||p.arrival.today||p.arrival.month||p.delivery.today||p.delivery.month)lines.push('');
   if(p.received.today||p.received.month){
    lines.push(period('รับลูกค้า',p.received));
    const sources=[...p.sources].sort((a,b)=>(a.name==='ไม่ระบุ')-(b.name==='ไม่ระบุ')||a.name.localeCompare(b.name,'th'));
-   const sourceLine=(label,key)=>{const items=sources.filter(s=>s[key]>0).map(s=>(s.name==='ไม่ระบุ'?'ไม่ระบุ':s.name)+' '+s[key]);if(items.length)lines.push('  '+label+': '+items.join(' • '));};
+   const sourceLine=(label,key)=>{const items=sources.filter(s=>s[key]>0).map(s=>(s.name==='ไม่ระบุ'?'ไม่ระบุ':s.name)+' '+s[key]);if(items.length){lines.push('  '+label+':');listRows(items);}};
    sourceLine('ที่มาวันนี้','today');sourceLine('ที่มาเดือนนี้','month');
   }
   if(p.arrival.today||p.arrival.month)lines.push(period('รถเข้าจอด',p.arrival));
   if(p.delivery.today||p.delivery.month)lines.push(period('ส่งมอบรถ',p.delivery));
   const states=[...(p.work_statuses||[])].filter(s=>s.count>0).sort((a,b)=>workOrder(a.code)-workOrder(b.code));
-  if(states.length){lines.push('งานค้างตามสถานะ:');for(let i=0;i<states.length;i+=2)lines.push(states.slice(i,i+2).map(s=>s.label+' '+s.count).join(' • '));}
+  if(states.length){lines.push('','📋 งานค้างตามสถานะ:');listRows(states.map(s=>s.label+' '+s.count));}
   const late=[['เข้า',p.overdue_arrival],['เสร็จ',p.overdue],['ส่ง',p.overdue_delivery]].filter(([,count])=>count>0).map(([label,count])=>label+' '+count);
+  lines.push('');
   if(late.length)lines.push('⚠️ เลยกำหนด: '+late.join(' • ')+' คัน');else lines.push('✅ ไร้โอเวอร์ดิว');
   lines.push('');
  }
