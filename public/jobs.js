@@ -367,17 +367,23 @@ function renderSAList() {
         const isProcess = activeProcessStatuses.some(s => st.includes(s) || st.startsWith(s.substring(0, 2)));
         if (isProcess) {
             const appVal = getValidDateStr(job.arrived_date);
-            const hasArrived = JobTeam.arrived(job);
-            if (JobTeam.overdue(job,'arrival',todayStr)) { saStats[sa].ovApp++; saStats[sa].totalOverdue++; }
+            // Arrival overdue is counted per vehicle visit below.
             
             const tgtVal = getValidDateStr(job.target_finish_date);
             if (JobTeam.overdue(job,'repair',todayStr)) { saStats[sa].ovTgt++; saStats[sa].totalOverdue++; }
             
             const delVal = getValidDateStr(job.delivery_date);
-            if (JobTeam.overdue(job,'delivery',todayStr)) { saStats[sa].ovDel++; saStats[sa].totalOverdue++; }
+            // Delivery overdue is counted per vehicle visit below.
         }
     });
 
+    const visitGroups=VehicleVisits.group(allJobsData);
+    for(const [sa,stats] of Object.entries(saStats)){
+        const owned=allJobsData.filter(j=>JobTeam.primary(j)===sa);
+        stats.ovApp=saVisitOverdueRows(owned,'appointment',visitGroups).length;
+        stats.ovDel=saVisitOverdueRows(owned,'delivery',visitGroups).length;
+        stats.totalOverdue=stats.ovApp+stats.ovTgt+stats.ovDel;
+    }
     const mainCounts=new Map(),sharedCounts=new Map();
     for(const job of allJobsData){const owner=JobTeam.primary(job);mainCounts.set(owner,(mainCounts.get(owner)||0)+1);for(const name of new Set(JobTeam.names(job))){sharedCounts.set(name,(sharedCounts.get(name)||0)+1);if(!saStats[name])saStats[name]={pending:0,waitBill:0,billed:0,ovApp:0,ovTgt:0,ovDel:0,totalOverdue:0,sumLabor:0,sumParts:0,sumOutsource:0,mainParts:0,subParts:0};}}
     for(const name of Object.keys(saStats)){saStats[name].mainCount=mainCounts.get(name)||0;saStats[name].sharedCount=sharedCounts.get(name)||0;}
@@ -523,23 +529,26 @@ function refreshSADashboardFilter() {
     renderSAStatuses(saJobs); 
 }
 
+function saVisitOverdueRows(jobs,type,groups){
+    return VehicleVisits.overdue(allJobsData,jobs,type==='appointment'?'arrival':'delivery',JobTeam.today(),groups);
+}
 function calculateSAOverdues(jobs) {
     const todayStr = JobTeam.today();
-    let ovApp = 0, ovTgt = 0, ovDel = 0;
+    const visitGroups=VehicleVisits.group(allJobsData);
+    let ovApp = saVisitOverdueRows(jobs,'appointment',visitGroups).length, ovTgt = 0, ovDel = saVisitOverdueRows(jobs,'delivery',visitGroups).length;
     const arrivedPrefixes = ['09','10','11','12','13','14','15','16','17','19'];
 
     jobs.forEach(j => {
         const st = j.job_status || '';
         if (activeProcessStatuses.some(status => st.includes(status) || st.startsWith(status.substring(0, 2)))) {
             const appVal = getValidDateStr(j.arrived_date);
-            const hasArrived = JobTeam.arrived(j);
-            if (JobTeam.overdue(j,'arrival',todayStr)) ovApp++;
+            // Counted per visit above.
 
             const tgtVal = getValidDateStr(j.target_finish_date);
             if (JobTeam.overdue(j,'repair',todayStr)) ovTgt++;
 
             const delVal = getValidDateStr(j.delivery_date);
-            if (JobTeam.overdue(j,'delivery',todayStr)) ovDel++;
+            // Counted per visit above.
         }
     });
 
@@ -560,22 +569,10 @@ function openSAOverdueModal(type) {
     const saJobs = jobsForSA(currentViewSA);
     const arrivedPrefixes = ['09','10','11','12','13','14','15','16','17','19'];
 
-    const jobsToShow = saJobs.filter(j => {
-        const st = j.job_status || '';
-        if (!activeProcessStatuses.some(status => st.includes(status) || st.startsWith(status.substring(0, 2)))) return false;
-
-        if (type === 'appointment') {
-            const appVal = getValidDateStr(j.arrived_date);
-            const hasArrived = JobTeam.arrived(j);
-            return JobTeam.overdue(j,'arrival',todayStr);
-        } else if (type === 'target') {
-            const tgtVal = getValidDateStr(j.target_finish_date);
-            return JobTeam.overdue(j,'repair',todayStr);
-        } else if (type === 'delivery') {
-            const delVal = getValidDateStr(j.delivery_date);
-            return JobTeam.overdue(j,'delivery',todayStr);
-        }
-    });
+    const jobsToShow = type==='target' ? saJobs.filter(j=>{
+        const st=j.job_status||'';
+        return activeProcessStatuses.some(status=>st.includes(status)||st.startsWith(status.substring(0,2)))&&JobTeam.overdue(j,'repair',todayStr);
+    }) : saVisitOverdueRows(saJobs,type);
 
     const titles = { 'appointment': 'เลยกำหนดรถเข้าจอด', 'target': 'เลยเป้าซ่อมเสร็จ', 'delivery': 'เลยกำหนดส่งมอบ' };
     document.getElementById('modal_status_name').innerText = `🚨 OVERDUE: ${titles[type]}`;

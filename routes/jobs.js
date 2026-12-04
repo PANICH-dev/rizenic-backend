@@ -114,7 +114,7 @@ router.get('/reports', async (req, res) => {
       params.push(['12.ส่งมอบ', '12.ส่งมอบแล้ว', '18.ลูกค้ายกเลิก', '22.ปิดงาน']);
       conditions.push('(job_status IS NULL OR job_status <> ALL($' + params.length + '))');
     }
-    const tableKeys=(TABLE_FIELDS+',part_received_all_date,labor_total,part_total,outsource_total,actual_finish_date,model_year,service_visit_no,claim_no,customer_source').split(',').map(k=>k.trim());
+    const tableKeys=(TABLE_FIELDS+',part_received_all_date,labor_total,part_total,outsource_total,actual_finish_date,model_year,service_visit_no,claim_no,customer_source,arrival_checkin_at,delivery_checkin_at').split(',').map(k=>k.trim());
     const projection=fields==='table'?await tableColumns(pool,tableKeys):null;
     if(fields==='table'&&in_process==='true')conditions.push('('+inProcessCondition(params,projection.available.has('billing_date'))+')');
     const columns = projection?projection.columns:fields === 'board' ? BOARD_FIELDS : fields === 'quota' ? 'id,branch_name,arrived_date,target_finish_date,delivery_date,main_part_qty,sub_part_qty' : '*';
