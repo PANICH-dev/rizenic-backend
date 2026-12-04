@@ -1,4 +1,11 @@
 const Visits=require('../public/vehicle_visits');
+// First outstanding workflow step wins for multiple Jobs in the same SA's vehicle visit.
+const WORK_STATES=[
+ [1,'ติดต่อสอบถาม'],[2,'รอเสนอ'],[3,'รอประกันอนุมัติ'],[4,'รอลูกค้าอนุมัติ'],
+ [5,'อนุมัติแล้ว'],[6,'สั่งอะไหล่'],[7,'รอนัดซ่อม'],[8,'นัดแล้วรอเข้า'],[9,'จอดรอซ่อม'],
+ [23,'รื้อตรวจ'],[10,'กำลังซ่อม'],[20,'ซ่อม TC'],[21,'พักซ่อม'],[11,'รอส่งมอบ']
+];
+const workOrder=code=>WORK_STATES.findIndex(([n])=>n===code);
 const METRICS=['received','insurance','arrival','completed','delivery'];
 const DELIVERED=new Set(['12.ส่งมอบ','12.ส่งมอบแล้ว','13.วางบิลประกัน','14.ชำระเงินสด','15.วางบิล Tesla','16.วางบิล EV ME','17.รอออกบิล','19.ออกบิลแล้ว']);
 const ARRIVED=new Set(['09.จอดรอเข้าซ่อม','10.กำลังซ่อม','11.รถซ่อมเสร็จรอส่งมอบ',...DELIVERED]);
@@ -11,10 +18,10 @@ const owner=job=>String(job?.sa_owner||'').trim()||'ไม่ระบุ SA';
 const waiting=job=>/^0?2\s*\./.test(String(job.job_status||'').trim())||String(job.job_status||'').trim()==='รอเสนอประกัน';
 const cancelled=job=>/^18\s*\./.test(String(job.job_status||'').trim());
 const groupVehicleVisits=Visits.group;
-function personHasData(p){return (p.overdue_arrival||0)>0||(p.overdue_delivery||0)>0||(p.in_hand||0)>0||p.pending>0||p.insurance.today>0||['received','arrival','delivery'].some(k=>p[k].today>0||p[k].month>0)||p.overdue>0;}
+function personHasData(p){return (p.overdue_arrival||0)>0||(p.overdue_delivery||0)>0||(p.in_hand||0)>0||p.insurance.today>0||['received','arrival','delivery'].some(k=>p[k].today>0||p[k].month>0)||p.overdue>0;}
 function buildVehicleReport(jobs,date,branch){
  const monthStart=date.slice(0,7)+'-01',people=new Map(),pending=[];
- const person=name=>{name=String(name||'').trim()||'ไม่ระบุ SA';if(!people.has(name))people.set(name,{sa:name,...Object.fromEntries(METRICS.map(key=>[key,{today:0,month:0}])),pending:0,in_hand:0,on_time:0,late:0,unknown_target:0,overdue:0,overdue_arrival:0,overdue_delivery:0,sources:[]});return people.get(name);};
+ const person=name=>{name=String(name||'').trim()||'ไม่ระบุ SA';if(!people.has(name))people.set(name,{sa:name,...Object.fromEntries(METRICS.map(key=>[key,{today:0,month:0}])),pending:0,in_hand:0,on_time:0,late:0,unknown_target:0,overdue:0,overdue_arrival:0,overdue_delivery:0,work_statuses:[],sources:[]});return people.get(name);};
  function add(name,kind,day){if(!day||day<monthStart||day>date)return null;const p=person(name);p[kind].month++;if(day===date)p[kind].today++;return p;}
  // Credit the first contact once per service visit; later Jobs do not create another customer receipt.
  for(const visit of groupVehicleVisits(jobs)){
@@ -37,7 +44,13 @@ function buildVehicleReport(jobs,date,branch){
   for(const sa of new Set(Visits.overdueCandidates(group,'delivery',date).map(owner)))person(sa).overdue_delivery++;
   const live=group.filter(j=>!Visits.terminal(j));
   if(!live.some(Visits.delivered)){
-   for(const sa of new Set(live.filter(Visits.active).map(owner)))person(sa).in_hand++;
+   const outstanding=live.filter(Visits.active);
+   for(const sa of new Set(outstanding.map(owner))){
+    const p=person(sa);p.in_hand++;
+    const first=outstanding.filter(j=>owner(j)===sa).sort((a,b)=>workOrder(Visits.code(a))-workOrder(Visits.code(b))||Number(a.id)-Number(b.id))[0];
+    const code=Visits.code(first),label=WORK_STATES.find(([n])=>n===code)[1];
+    let state=p.work_statuses.find(s=>s.code===code);if(!state){state={code,label,count:0};p.work_statuses.push(state);}state.count++;
+   }
    const overdue=live.filter(j=>{const target=dateOnly(j.target_finish_date),finish=dateOnly(j.repair_finish_date);return target&&target<date&&(!finish||finish>date);});
    for(const sa of new Set(overdue.map(owner)))person(sa).overdue++;
   }
@@ -76,7 +89,7 @@ function formatSAReport(report){
  for(const p of visible){
   lines.push('👤 '+p.sa);
   if(p.in_hand)lines.push('งานในมือ: '+p.in_hand+' คัน');
-  if(p.pending)lines.push('รอเสนอประกัน: '+p.pending+' คัน');
+
   if(p.insurance.today)lines.push('เสนอวันนี้: '+p.insurance.today+' คัน');
   if(p.received.today||p.received.month){
    lines.push(period('รับลูกค้า',p.received));
@@ -86,8 +99,10 @@ function formatSAReport(report){
   }
   if(p.arrival.today||p.arrival.month)lines.push(period('รถเข้าจอด',p.arrival));
   if(p.delivery.today||p.delivery.month)lines.push(period('ส่งมอบรถ',p.delivery));
+  const states=[...(p.work_statuses||[])].filter(s=>s.count>0).sort((a,b)=>workOrder(a.code)-workOrder(b.code));
+  if(states.length){lines.push('งานค้างตามสถานะ:');for(let i=0;i<states.length;i+=2)lines.push(states.slice(i,i+2).map(s=>s.label+' '+s.count).join(' • '));}
   const late=[['เข้า',p.overdue_arrival],['เสร็จ',p.overdue],['ส่ง',p.overdue_delivery]].filter(([,count])=>count>0).map(([label,count])=>label+' '+count);
-  if(late.length)lines.push('⚠️ เลยกำหนด: '+late.join(' • ')+' คัน');
+  if(late.length)lines.push('⚠️ เลยกำหนด: '+late.join(' • ')+' คัน');else lines.push('✅ ไร้โอเวอร์ดิว');
   lines.push('');
  }
  return lines.join('\n').trim();
