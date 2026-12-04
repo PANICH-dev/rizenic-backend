@@ -1,7 +1,7 @@
 const test=require('node:test'),assert=require('node:assert/strict');
 const {buildVehicleReport,groupVehicleVisits,DELIVERED,ARRIVED}=require('../services/sa_activity');
 const base={vin_no:'LRW3F7FS6PC123456',car_plate:'TEST123',service_visit_no:'SV001',arrived_date:'2026-11-20',sa_owner:'SA เอ',job_status:'02.รอเสนอประกัน'};
-const report=jobs=>buildVehicleReport(jobs,'2026-11-25','Navamin');
+const report=jobs=>buildVehicleReport(jobs,'2026-11-25','Rangsit');
 test('One vehicle with three jobs stays pending until all confirmations exist',()=>{
  const jobs=[{...base,id:1,insurance_checkin_at:'2026-11-24T00:00:00+07:00'},{...base,id:2,insurance_checkin_at:'2026-11-25T00:00:00+07:00'},{...base,id:3}];
  let r=report(jobs);assert.equal(r.people[0].pending,1);assert.equal(r.people[0].insurance.today,0);assert.deepEqual(r.pending[0].job_ids,[1,2,3]);assert.equal(r.pending[0].confirmed_jobs,2);

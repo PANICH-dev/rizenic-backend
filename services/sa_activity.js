@@ -80,6 +80,33 @@ function buildVehicleReport(jobs,date,branch){
  return {...report,message:formatSAReport(report)};
 }
 function formatSAReport(report){
+ return report.branch==='Navamin'?formatNavaminReport(report):formatRangsitReport(report);
+}
+function formatNavaminReport(report){
+ const instant=new Date(report.date+'T00:00:00+07:00');
+ const thaiDate=new Intl.DateTimeFormat('th-TH',{day:'numeric',month:'long',year:'numeric',timeZone:'Asia/Bangkok'}).format(instant);
+ const month=new Intl.DateTimeFormat('th-TH',{month:'short',timeZone:'Asia/Bangkok'}).format(instant);
+ const lines=['📊 ผลงาน SA — นวมินทร์','ประจำวันที่ '+thaiDate,'เดือนนี้: 1–'+Number(report.date.slice(8,10))+' '+month,'รอเสนอ = ค้างทั้งหมด • หน่วย: คัน',''];
+ const period=(label,v)=>label+': วันนี้ '+v.today+' | เดือนนี้ '+v.month+' คัน';
+ const visible=report.people.filter(p=>p.pending>0||p.insurance.today>0||['received','arrival','delivery'].some(key=>p[key].today>0||p[key].month>0));
+ if(!visible.length)lines.push('ไม่มีผลงานหรือรายการค้าง');
+ for(const p of visible){
+  lines.push('👤 '+p.sa);
+  if(p.pending)lines.push('รอเสนอประกัน: '+p.pending+' คัน');
+  if(p.insurance.today)lines.push('เสนอวันนี้: '+p.insurance.today+' คัน');
+  if(['received','arrival','delivery'].some(key=>p[key].today>0||p[key].month>0))lines.push('');
+  if(p.received.today||p.received.month){
+   lines.push(period('รับลูกค้า',p.received));
+   const sources=[...p.sources].filter(s=>s.month>0).sort((a,b)=>(a.name==='ไม่ระบุ')-(b.name==='ไม่ระบุ')||a.name.localeCompare(b.name,'th'));
+   if(sources.length)lines.push('  ที่มาเดือนนี้: '+sources.map(s=>(s.name==='ไม่ระบุ'?'ไม่ระบุ':s.name)+' '+s.month).join(' • '));
+  }
+  if(p.arrival.today||p.arrival.month)lines.push(period('รถเข้าจอด',p.arrival));
+  if(p.delivery.today||p.delivery.month)lines.push(period('ส่งมอบรถ',p.delivery));
+  lines.push('');
+ }
+ return lines.join('\n').trim();
+}
+function formatRangsitReport(report){
  const instant=new Date(report.date+'T00:00:00+07:00');
  const thaiDate=new Intl.DateTimeFormat('th-TH',{day:'numeric',month:'long',year:'numeric',timeZone:'Asia/Bangkok'}).format(instant);
  const month=new Intl.DateTimeFormat('th-TH',{month:'short',timeZone:'Asia/Bangkok'}).format(instant);

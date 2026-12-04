@@ -52,7 +52,7 @@ test('Sources can be created, duplicate rejected, renamed/deactivated without de
 });
 test('Report uses vehicle data, source counts and hides empty staff',async()=>{
  const report=buildVehicleReport([{id:1,sa_owner:'เอ',car_plate:'A',contact_date:'2026-11-25',customer_source:'ออนไลน์',repair_finish_date:'2026-11-25',target_finish_date:'2026-11-25'},{id:2,sa_owner:'เอ',car_plate:'B',contact_date:'2026-11-01',customer_source:'หน้าร้าน'},{id:3,sa_owner:'ไม่มีผลงาน'}],'2026-11-25','Navamin');
- assert.deepEqual(report.people.find(x=>x.sa==='เอ').received,{today:1,month:2});assert.equal(report.people.find(x=>x.sa==='เอ').on_time,1);assert(!report.people.some(x=>x.sa==='ไม่มีผลงาน'));assert(formatSAReport(report).includes('ที่มาวันนี้:\n  ออนไลน์ 1'));
+ assert.deepEqual(report.people.find(x=>x.sa==='เอ').received,{today:1,month:2});assert.equal(report.people.find(x=>x.sa==='เอ').on_time,1);assert(!report.people.some(x=>x.sa==='ไม่มีผลงาน'));assert(formatSAReport(report).includes('ที่มาเดือนนี้: หน้าร้าน 1 • ออนไลน์ 1'));
  const response=await fetch(base+'/sa-performance?date=2026-11-25&branch=Navamin');assert.equal(response.status,200);assert((await response.json()).message.includes('เสนอวันนี้: 1 คัน'));
  assert.equal((await fetch(base+'/sa-performance?date=bad&branch=all')).status,400);
 });
