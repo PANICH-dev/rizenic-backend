@@ -31,7 +31,7 @@ test('Last confirming SA receives one credit; completion date uses latest actual
 });
 test('Zero rows are hidden, but 0 today / nonzero month and pending-only people remain',()=>{
  const r=report([{...base,id:1,job_status:'10.กำลังซ่อม',is_parked:'จอดซ่อม',arrived_date:'2026-11-01'},{id:2,sa_owner:'ศูนย์'},{...base,id:3,car_plate:'OTHER',vin_no:'',service_visit_no:'OTHER',sa_owner:'ค้างอย่างเดียว'}]);
- assert(!r.people.some(p=>p.sa==='ศูนย์'));assert(r.message.includes('รถเข้าจอด: วันนี้ 0 | เดือนนี้ 1 คัน'));assert(!r.message.includes('ส่งขออนุมัติวันนี้: 0'));assert(!r.message.includes('ส่งมอบรถ: วันนี้ 0'));assert(r.message.includes('ค้างอย่างเดียว'));
+ assert(!r.people.some(p=>p.sa==='ศูนย์'));assert(r.message.includes('รถเข้าจอด: วันนี้ 0 | เดือนนี้ 1 คัน'));assert(!r.message.includes('นำเสนอประกันวันนี้: 0'));assert(!r.message.includes('ส่งมอบรถ: วันนี้ 0'));assert(r.message.includes('ค้างอย่างเดียว'));
 });
 
 test('Every eligible arrival status remains counted after the vehicle leaves, parking confirmation also accepts status 08',()=>{

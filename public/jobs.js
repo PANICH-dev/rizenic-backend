@@ -628,7 +628,7 @@ function openSAJobListModalCalendar(dateStr, type) {
     else if(type === 'target') { typeLabel = "เป้าซ่อมเสร็จ"; jobsToShow = saJobs.filter(j => getValidDateStr(j.target_finish_date) === dateStr); }
     else if(type === 'delivery') { typeLabel = "นัดส่งมอบ"; jobsToShow = saJobs.filter(j => getValidDateStr(j.delivery_date) === dateStr); }
 
-    document.getElementById('modal_status_name').innerText = `วันที่ ${new Date(dateStr).toLocaleDateString('th-TH')} (${typeLabel})`;
+    document.getElementById('modal_status_name').innerText = `วันที่ ${new Date(dateStr).toLocaleDateString('en-GB',{timeZone:'Asia/Bangkok',calendar:'gregory',day:'2-digit',month:'2-digit',year:'numeric'})} (${typeLabel})`;
     renderJobTableInModal(jobsToShow, 'general'); 
     document.getElementById('jobListModal').classList.remove('hidden');
 }
@@ -1252,7 +1252,7 @@ function renderJobTableInModal(jobs, viewType = 'general') {
         const formatMoney = (val) => Number(val || 0).toLocaleString('th-TH', {minimumFractionDigits: 2, maximumFractionDigits: 2});
         const mainQty = Number(j.main_part_qty) || (j.main_part_name ? j.main_part_name.split(',').filter(Boolean).length : 0);
         const subQty = Number(j.sub_part_qty) || (j.sub_part_name ? j.sub_part_name.split(',').filter(Boolean).length : 0);
-        const formatDt = (d) => { const validStr = getValidDateStr(d); return validStr ? new Date(validStr).toLocaleDateString('th-TH') : '-'; };
+        const formatDt = (d) => { const validStr = getValidDateStr(d); return validStr ? new Date(validStr).toLocaleDateString('en-GB',{timeZone:'Asia/Bangkok',calendar:'gregory',day:'2-digit',month:'2-digit',year:'numeric'}) : '-'; };
 
         if (viewType === 'finance') {
             return `<tr class="hover:bg-emerald-50/50 transition cursor-pointer border-b border-slate-100" onclick="goToEditJob('${j.id}')">

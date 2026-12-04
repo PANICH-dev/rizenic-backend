@@ -2,8 +2,8 @@
  const $=id=>document.getElementById(id);let visits=[],selected='',proof=null,busy=false,requestId=0,controller=null,expiryTimer=null;
  const repairPanel=$('tracking_repair_details');
  const phaseList=[['preparing','เตรียมงานและนัดหมาย'],['arrived','รับรถเข้าอู่'],['repair','ดำเนินการซ่อม'],['qc','ตรวจสอบคุณภาพ'],['ready','พร้อมนัดรับรถ'],['delivered','ส่งมอบรถ']];
- const formatDate=value=>{if(!value)return 'รอยืนยัน';const date=new Date(String(value).slice(0,10)+'T00:00:00Z');return Number.isFinite(date.getTime())?date.toLocaleDateString('th-TH',{timeZone:'Asia/Bangkok',day:'numeric',month:'short',year:'numeric'}):'รอยืนยัน';};
- const formatTime=value=>new Date(value).toLocaleString('th-TH',{timeZone:'Asia/Bangkok',dateStyle:'medium',timeStyle:'short'});
+ const formatDate=value=>{if(!value)return 'รอยืนยัน';const date=new Date(String(value).slice(0,10)+'T00:00:00Z');return Number.isFinite(date.getTime())?date.toLocaleDateString('en-GB',{timeZone:'Asia/Bangkok',calendar:'gregory',day:'2-digit',month:'2-digit',year:'numeric'}):'รอยืนยัน';};
+ const formatTime=value=>new Date(value).toLocaleString('en-GB',{timeZone:'Asia/Bangkok',calendar:'gregory',day:'2-digit',month:'2-digit',year:'numeric',hour:'2-digit',minute:'2-digit',hour12:false});
  function error(id,message){const node=$(id);node.textContent=message||'';node.hidden=!message;}
  function loading(value){busy=value;$('tracking_submit').disabled=value;$('tracking_refresh').disabled=value;$('tracking_submit').textContent=value?'กำลังตรวจสอบ…':'ตรวจสอบงานซ่อม →';$('tracking_refresh').textContent=value?'กำลังอัปเดต…':'อัปเดตข้อมูล';}
  function forget(){requestId++;controller?.abort();clearTimeout(expiryTimer);proof=null;visits=[];selected='';$('tracking_phone').value='';$('tracking_dashboard').hidden=true;$('tracking_logout').hidden=true;$('tracking_jobs').replaceChildren();$('tracking_steps').replaceChildren();}

@@ -40,9 +40,12 @@ async function jobFor(pool,employee,jobId){
 async function create(pool,employee,body={}){
  const title=text(body.title,200,'หัวข้อ'),description=text(body.description,5000,'รายละเอียด'),date=due(body.due_date);
  return transaction(pool,async c=>{
-  const job=await jobFor(c,employee,body.job_id),choices=await employeesFor(c,employee,job.branch);
+  const internal=body.kind==='internal';
+  if(internal&&body.job_id!=null&&body.job_id!=='')throw fail('สนทนาภายในไม่ต้องระบุใบงาน');
+  const branch=internal?branchKey(body.branch||employee.branch_name):null;if(internal&&!branch)throw fail('สาขาไม่ถูกต้อง');
+  const job=internal?{id:null,reference:'INTERNAL',car_plate:'',branch}:await jobFor(c,employee,body.job_id),choices=await employeesFor(c,employee,job.branch);
   const assigned=choices.find(e=>String(e.employee_id)===String(body.assignee_id));if(!assigned)throw fail('กรุณาเลือกผู้รับผิดชอบที่ยังใช้งานอยู่ในสาขานี้');
-  const row=(await c.query(`INSERT INTO public.job_followups(job_id,job_reference,car_plate,branch,title,description,created_by,assignee_id,due_date) VALUES($1,$2,$3,$4,$5,$6,$7,$8,$9) RETURNING *`,[job.id,job.id,job.car_plate||'',job.branch,title,description,identity(employee),String(assigned.employee_id),date])).rows[0];
+  const row=(await c.query(`INSERT INTO public.job_followups(job_id,job_reference,car_plate,branch,title,description,created_by,assignee_id,due_date) VALUES($1,$2,$3,$4,$5,$6,$7,$8,$9) RETURNING *`,[job.id,job.reference||job.id,job.car_plate||'',job.branch,title,description,identity(employee),String(assigned.employee_id),date])).rows[0];
   await c.query("INSERT INTO public.job_followup_messages(followup_id,author_id,message,action) VALUES($1,$2,$3,'created')",[row.id,identity(employee),description]);
   return row;
  });

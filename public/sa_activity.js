@@ -22,9 +22,9 @@
     if(context)context.textContent=job?.id?'ใบงาน #'+job.id+' • SA '+(job.sa_owner||'ยังไม่ระบุ'):'บันทึกใบงานเพื่อเริ่มส่งเรื่อง';
    }
    if(status){
-    const format=value=>new Date(value).toLocaleString('th-TH',{timeZone:'Asia/Bangkok',dateStyle:'short',timeStyle:'short'});
+    const format=value=>new Date(value).toLocaleString('en-GB',{timeZone:'Asia/Bangkok',calendar:'gregory',day:'2-digit',month:'2-digit',year:'numeric',hour:'2-digit',minute:'2-digit',hour12:false});
     const timestamp=job?.[prefix+'_recorded_at'];
-    const dateText=checked?(kind==='insurance'?'วันที่ส่งจริง ':kind==='arrival'?'วันที่เข้าจอดจริง ':'วันที่ส่งมอบจริง ')+new Date(checked).toLocaleDateString('th-TH',{timeZone:'Asia/Bangkok'})+' | ':'';
+    const dateText=checked?(kind==='insurance'?'วันที่ส่งจริง ':kind==='arrival'?'วันที่เข้าจอดจริง ':'วันที่ส่งมอบจริง ')+new Date(checked).toLocaleDateString('en-GB',{timeZone:'Asia/Bangkok',calendar:'gregory',day:'2-digit',month:'2-digit',year:'numeric'})+' | ':'';
     status.textContent=checked?dateText+(timestamp?'เช็กอิน '+format(timestamp):'ไม่พบเวลาเช็กอินเดิม')+' | SA '+(job[prefix+'_sa']||'')+' | ผู้บันทึก '+(job[prefix+'_by']||''):job?.id?'ยังไม่เช็กอิน':'บันทึกใบงานก่อนเช็กอิน';
    }
    if(container){

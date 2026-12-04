@@ -210,9 +210,9 @@ function renderStationTable() {
     const today = new Date(); today.setHours(0,0,0,0);
 
     tbody.innerHTML = inRepairCars.map(j => {
-        const target = j.target_finish_date ? cleanDate(j.target_finish_date) : '-';
-        const actual = j.repair_finish_date ? cleanDate(j.repair_finish_date) : '-';
-        const delivery = j.delivery_date ? cleanDate(j.delivery_date) : '-';
+        const target = j.target_finish_date ? AppDates.date(j.target_finish_date) : '-';
+        const actual = j.repair_finish_date ? AppDates.date(j.repair_finish_date) : '-';
+        const delivery = j.delivery_date ? AppDates.date(j.delivery_date) : '-';
         const station = computeHighestStationIFS(j);
         
         let overdueWarning = '';
@@ -273,9 +273,9 @@ function renderParkedCars() {
                 <td class="font-bold text-slate-800 px-4 py-3 text-xs">${escapeDashboardHtml(j.car_brand || '')} ${escapeDashboardHtml(j.car_model || '')}</td>
                 <td class="truncate max-w-[150px] font-medium text-slate-700 px-4 py-3 text-xs" title="${j.customer_name}">${escapeDashboardHtml(j.customer_name || '-')}</td>
                 <td class="font-bold text-orange-600 text-xs px-4 py-3"><i class="fa-solid fa-wrench"></i> ${computeHighestStationIFS(j).replace(/[0-9.]/g, '')}</td>
-                <td class="font-mono text-xs text-blue-600 text-center font-bold px-4 py-3">${j.target_finish_date ? cleanDate(j.target_finish_date) : '-'}</td>
-                <td class="font-mono text-xs text-emerald-600 text-center font-bold px-4 py-3">${j.repair_finish_date ? cleanDate(j.repair_finish_date) : '-'}</td>
-                <td class="font-mono text-xs text-purple-600 text-center font-bold px-4 py-3">${j.delivery_date ? cleanDate(j.delivery_date) : '-'}</td>
+                <td class="font-mono text-xs text-blue-600 text-center font-bold px-4 py-3">${j.target_finish_date ? AppDates.date(j.target_finish_date) : '-'}</td>
+                <td class="font-mono text-xs text-emerald-600 text-center font-bold px-4 py-3">${j.repair_finish_date ? AppDates.date(j.repair_finish_date) : '-'}</td>
+                <td class="font-mono text-xs text-purple-600 text-center font-bold px-4 py-3">${j.delivery_date ? AppDates.date(j.delivery_date) : '-'}</td>
                 <td class="font-bold text-slate-600 text-[11px] px-4 py-3"><span class="bg-slate-100 border border-slate-200 px-2 py-1 rounded shadow-sm">${j.job_status || '-'}</span></td>
                 <td class="text-center px-4 py-3"><button class="bg-[#00320D] text-white px-3 py-1.5 rounded-lg text-xs font-bold hover:bg-black transition shadow-sm w-full whitespace-nowrap"><i class="fa-solid fa-pen"></i> ดูข้อมูล</button></td>
             </tr>
@@ -492,7 +492,7 @@ function openCalendarModal(dateStr) {
                (j.delivery_date && cleanDate(j.delivery_date) === dateStr);
     });
 
-    if(document.getElementById('modal_status_name')) document.getElementById('modal_status_name').innerText = `รายการรถประจำวันที่ ${new Date(dateStr).toLocaleDateString('th-TH')} (${jobsToShow.length} คัน)`;
+    if(document.getElementById('modal_status_name')) document.getElementById('modal_status_name').innerText = `รายการรถประจำวันที่ ${new Date(dateStr).toLocaleDateString('en-GB',{timeZone:'Asia/Bangkok',calendar:'gregory',day:'2-digit',month:'2-digit',year:'numeric'})} (${jobsToShow.length} คัน)`;
     if(typeof renderJobTableInModalGroupedBySA === 'function') renderJobTableInModalGroupedBySA(jobsToShow);
     if(document.getElementById('jobListModal')) document.getElementById('jobListModal').classList.remove('hidden');
 }

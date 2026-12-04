@@ -16,7 +16,7 @@ function getValidDateStr(val) {
     if (!val || String(val).trim() === '' || String(val) === 'null' || String(val) === 'undefined') return '-';
     const str = String(val).split('T')[0];
     if (str.startsWith('1970') || str.startsWith('0000')) return '-';
-    return new Date(str).toLocaleDateString('th-TH');
+    return new Date(str).toLocaleDateString('en-GB',{timeZone:'Asia/Bangkok',calendar:'gregory',day:'2-digit',month:'2-digit',year:'numeric'});
 }
 const formatMoney = (val) => Number(val || 0).toLocaleString('th-TH', {minimumFractionDigits: 2, maximumFractionDigits: 2});
 

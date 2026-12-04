@@ -47,10 +47,10 @@ window.initResizableColumns = function(tableId) {
     cols.forEach(col => {
         const resizer = col.querySelector('.resizer, .resizer-po');
         if (!resizer) return;
-        
+
         let startX = 0;
         let startWidth = 0;
-        
+
         const onMouseDown = (e) => {
             e.stopPropagation();
             e.preventDefault();
@@ -60,20 +60,20 @@ window.initResizableColumns = function(tableId) {
             document.addEventListener('mousemove', onMouseMove);
             document.addEventListener('mouseup', onMouseUp);
         };
-        
+
         const onMouseMove = (e) => {
             const newWidth = Math.max(50, startWidth + (e.clientX - startX));
             col.style.width = `${newWidth}px`;
             col.style.minWidth = `${newWidth}px`;
         };
-        
+
         const onMouseUp = () => {
             resizer.classList.remove('resizing');
             document.removeEventListener('mousemove', onMouseMove);
             document.removeEventListener('mouseup', onMouseUp);
         };
-        
-        resizer.removeEventListener('mousedown', onMouseDown);
+
+        if(resizer.dataset.bound==='true')return;resizer.dataset.bound='true';
         resizer.addEventListener('mousedown', onMouseDown);
     });
 };
@@ -82,7 +82,7 @@ function renderSAAlerts() {
     const tbody = document.getElementById('sa_alerts_body');
     const badge = document.getElementById('alert_count');
     if(!tbody) return;
-    
+
     const jobsToDisplay = [];
 
     if (typeof allReports !== 'undefined') {
@@ -92,17 +92,14 @@ function renderSAAlerts() {
             const isPartsDept = job.department_routing === 'อะไหล่';
             const isWaitingParts = st.includes('สั่งอะไหล่') || st.includes('รอรถเข้าซ่อม') || st.includes('รออะไหล่');
 
-            const hasPartOrders = (typeof allPartOrders !== 'undefined') && allPartOrders.some(p => 
-                (p.report_id && String(p.report_id) === String(jobId)) ||
-                (p.job_id && String(p.job_id) === String(jobId))
-            );
+            const hasPartOrders = partsByJob.has(String(jobId));
 
             if (isPartsDept || isWaitingParts || hasPartOrders) {
                 jobsToDisplay.push(job);
             }
         });
     }
-    
+
     if (jobsToDisplay.length === 0) {
         tbody.innerHTML = `<tr><td colspan="9" class="text-center py-10 text-slate-400 font-bold bg-white"><i class="fa-solid fa-check-circle text-3xl mb-3 text-emerald-300 block"></i> ไม่มีรายการใบงานที่ต้องจัดการครับ! 🎉</td></tr>`;
         if(badge) badge.classList.add('hidden');
@@ -114,18 +111,15 @@ function renderSAAlerts() {
         badge.classList.remove('hidden');
     }
 
-    tbody.innerHTML = jobsToDisplay.map(job => {
+    tbody.innerHTML = pagePartsRows('alert',jobsToDisplay).map(job => {
         const jobId = job.report_id || job.id; 
         const plate = job.car_plate || 'ไม่ระบุทะเบียน';
-        const arrDate = (job.arrived_date || job.contact_date) ? String(job.arrived_date || job.contact_date).split('T')[0] : '-';
+        const arrDate = AppDates.date(job.arrived_date||job.contact_date,'-');
         const customerName = job.customer_name || '-';
         const saOwner = job.sa_owner || 'ไม่ระบุ';
         const engineNoDisplay = job.engine_no || job.vin_no || '-'; 
-        
-        const relatedParts = (typeof allPartOrders !== 'undefined') ? allPartOrders.filter(p => 
-            (p.report_id && String(p.report_id) === String(jobId)) ||
-            (p.job_id && String(p.job_id) === String(jobId))
-        ) : [];
+
+        const relatedParts = partsByJob.get(String(jobId)) || [];
 
         const qtDisplay = job.qt_no || job.quotation_no || (relatedParts.length > 0 ? (relatedParts[0].qt_no || '-') : '-');
         const soDisplay = job.so_no || job.job_order_no || (relatedParts.length > 0 ? (relatedParts[0].so_no || '-') : '-');
@@ -134,22 +128,22 @@ function renderSAAlerts() {
         if (relatedParts.length === 0) {
             itemsHtml = `<span class="text-[11px] font-bold text-rose-500 animate-pulse block truncate"><i class="fa-solid fa-circle-exclamation"></i> ⚠️ ยังไม่มีรายการสั่งอะไหล่</span>`;
         } else {
-            itemsHtml = relatedParts.map(p => {
-                const isComplete = p.order_status && (p.order_status.includes('ครบ') || p.order_status === 'มีสต๊อก');
+            itemsHtml = relatedParts.slice(0,5).map(p => {
+                const isComplete = PartReadiness.complete(p);
                 const color = isComplete ? 'text-emerald-600' : ((p.order_status === 'รอสั่งซื้อ' || p.order_status === 'รออัปเดต') ? 'text-red-600' : 'text-amber-600');
                 const icon = isComplete ? '<i class="fa-solid fa-circle-check text-emerald-500 text-sm"></i>' : '<i class="fa-solid fa-clock text-amber-500 text-sm"></i>';
-                
+
                 let partNoDisplay = (p.part_no && p.part_no !== 'AUTO-PART') ? `<span class="text-blue-600 font-mono">[${p.part_no}]</span> ` : '';
                 let epcDisplay = p.epc_no ? `<span class="text-purple-600 font-mono ml-1 bg-purple-50 px-1.5 py-0.5 rounded border border-purple-200 shadow-sm"><i class="fa-solid fa-barcode mr-1"></i>EPC: ${p.epc_no}</span>` : '';
                 let typeDisplay = `<span class="text-blue-700 font-bold ml-1 bg-blue-50 px-1.5 py-0.5 rounded border border-blue-200 shadow-sm">${p.part_type || p.part_category || 'หลัก'}</span>`;
 
                 let dateInfo = '';
                 if (p.est_arrival_date) {
-                    dateInfo += `<span class="text-amber-600 font-mono ml-1 bg-amber-50 px-1.5 py-0.5 rounded border border-amber-200 shadow-sm"><i class="fa-solid fa-calendar-day mr-1"></i>ETA: ${String(p.est_arrival_date).split('T')[0]}</span>`;
+                    dateInfo += `<span class="text-amber-600 font-mono ml-1 bg-amber-50 px-1.5 py-0.5 rounded border border-amber-200 shadow-sm"><i class="fa-solid fa-calendar-day mr-1"></i>ETA: ${AppDates.date(p.est_arrival_date)}</span>`;
                 }
                 const rcvDate = p.received_date || p.part_received_all_date;
                 if (rcvDate) {
-                    dateInfo += `<span class="text-emerald-600 font-mono ml-1 bg-emerald-50 px-1.5 py-0.5 rounded border border-emerald-200 shadow-sm"><i class="fa-solid fa-box-open mr-1"></i>เข้าครบ: ${String(rcvDate).split('T')[0]}</span>`;
+                    dateInfo += `<span class="text-emerald-600 font-mono ml-1 bg-emerald-50 px-1.5 py-0.5 rounded border border-emerald-200 shadow-sm"><i class="fa-solid fa-box-open mr-1"></i>เข้าครบ: ${AppDates.date(rcvDate)}</span>`;
                 }
 
                 return `
@@ -181,7 +175,7 @@ function renderSAAlerts() {
                 </td>
                 <td class="font-mono text-xs font-bold text-slate-700 px-2 py-2">${qtDisplay}</td>
                 <td class="font-mono text-xs font-bold text-amber-700 px-2 py-2">${soDisplay}</td>
-                <td class="px-2 py-2 max-h-[120px] overflow-y-auto block custom-scrollbar bg-slate-50/50 rounded-xl my-1 border border-slate-200 shadow-inner">${itemsHtml}</td>
+                <td class="px-2 py-2 max-h-[120px] overflow-y-auto block custom-scrollbar bg-slate-50/50 rounded-xl my-1 border border-slate-200 shadow-inner">${itemsHtml}${relatedParts.length>5?'<span>อีก '+(relatedParts.length-5)+' รายการ — เปิดโต๊ะคีย์เพื่อดูทั้งหมด</span>':''}</td>
                 <td class="text-center px-2 py-2">
                     <button onclick="openAlertModal('${jobId}', '${plate}')" class="bg-[#00320D] text-white px-3 py-2 rounded-lg text-xs font-bold hover:bg-black transition shadow-sm w-full">
                         <i class="fa-solid fa-table-cells"></i> โต๊ะคีย์
@@ -191,9 +185,7 @@ function renderSAAlerts() {
         `;
     }).join('');
 
-    setTimeout(() => {
-        initResizableColumns('saTable');
-    }, 150);
+    initResizableColumns('saTable');
 }
 
 window.deleteAlertPartRow = async function(btn, partId) {
@@ -209,10 +201,10 @@ window.deleteAlertPartRow = async function(btn, partId) {
 
             const res = await fetch(`${API_BASE_URL}/api/part-orders/${partId}`, { method: 'DELETE' });
             if(!res.ok) throw new Error();
-            
+
             if(typeof showToast === 'function') showToast('ลบข้อมูลออกจากระบบเรียบร้อยแล้ว!', 'success');
             btn.closest('tr').remove();
-            
+
             if (typeof fetchAllData === 'function') {
                 fetchAllData();
             } else if (typeof loadAllData === 'function') {
@@ -229,9 +221,11 @@ window.deleteAlertPartRow = async function(btn, partId) {
 // ------------------------------------------
 // โต๊ะคีย์ Modal
 // ------------------------------------------
-function openAlertModal(jobId, plate) {
+async function openAlertModal(jobId, plate) {
+    try{await ensureMaster();await fetchPartStatuses();}catch(error){showToast(error.message,'error');return;}
+    modalPartFilters={};
     const mainJob = (typeof allReports !== 'undefined') ? allReports.find(j => String(j.id) === String(jobId) || String(j.report_id) === String(jobId)) : null;
-    
+
     let defaultQt = '';
     let defaultSo = '';
     let carModel = '';
@@ -240,19 +234,16 @@ function openAlertModal(jobId, plate) {
     if (mainJob) {
         if (mainJob.qt_no) defaultQt = String(mainJob.qt_no).split(',')[0].trim();
         else if (mainJob.quotation_no) defaultQt = String(mainJob.quotation_no).split(',')[0].trim();
-        
+
         if (mainJob.so_no) defaultSo = String(mainJob.so_no).split(',')[0].trim();
         else if (mainJob.job_order_no) defaultSo = String(mainJob.job_order_no).split(',')[0].trim();
-        
+
         carModel = mainJob.car_model || '';
         vinNo = mainJob.vin_no || mainJob.engine_no || '';
     }
 
-    const jobParts = (typeof allPartOrders !== 'undefined') ? allPartOrders.filter(p => 
-        (p.report_id && String(p.report_id) === String(jobId)) ||
-        (p.job_id && String(p.job_id) === String(jobId))
-    ) : [];
-    
+    const jobParts = partsByJob.get(String(jobId)) || [];
+
     const container = document.getElementById('modal_dynamic_table_container');
     const epcInput = document.getElementById('mass_epc_update');
     const existingEpc = epcInput ? epcInput.value : '';
@@ -328,7 +319,7 @@ function openAlertModal(jobId, plate) {
     });
 
     html += `</tbody></table></div>`;
-    
+
     html += `
         <div class="mt-3 flex justify-between items-center">
             <button type="button" onclick="addNewAlertRow('${jobId}', '${plate}', '', '${defaultQt}', '${defaultSo}', '${carModel}', '${vinNo}')" class="px-5 py-2.5 bg-white border border-emerald-300 text-emerald-700 font-bold rounded-lg hover:bg-emerald-50 text-xs shadow-sm transition flex items-center gap-2">
@@ -352,7 +343,7 @@ window.addNewAlertRow = function(jobId, plate, epcNo, defaultQt = '', defaultSo 
     const safeStatusList = (allPartStatusesCache.length > 0) ? allPartStatusesCache : fallbackStatuses;
     const statusOptionsHtml = safeStatusList.map(s => `<option value="${s.status_name}">${s.status_name}</option>`).join('');
     let safeOpts = statusOptionsHtml.replace(`value="รอสั่งซื้อ"`, `value="รอสั่งซื้อ" selected`);
-    
+
     const epcInput = document.getElementById('mass_epc_update');
     const currentEpc = epcNo || (epcInput ? epcInput.value : '');
 
@@ -363,7 +354,7 @@ window.addNewAlertRow = function(jobId, plate, epcNo, defaultQt = '', defaultSo 
     tr.setAttribute('data-plate', plate);
     tr.setAttribute('data-carmodel', carModel);
     tr.setAttribute('data-vin', vinNo);
-    
+
     tr.innerHTML = `
         <td class="p-0 border border-slate-200"><input type="text" class="inline-edit-input dyn-epc font-mono uppercase text-center" value="${currentEpc}" onpaste="handleModalGridPaste(event, this)"></td>
         <td class="p-0 border border-slate-200"><input type="text" list="master_parts_datalist" class="inline-edit-input dyn-partno font-mono uppercase text-center font-bold text-blue-700 bg-blue-50/30" onchange="autoFillDynName(this)" onpaste="handleModalGridPaste(event, this)"></td>
@@ -387,11 +378,11 @@ window.handleModalGridPaste = function(e, cellInput) {
     const clipboardData = e.clipboardData || window.clipboardData; 
     const pastedText = clipboardData.getData('Text'); 
     if (!pastedText) return;
-    
+
     const rows = pastedText.split(/\r\n|\n|\r/).filter(row => row.trim() !== ''); 
     const tbody = cellInput.closest('tbody'); 
     let currentRow = cellInput.closest('tr');
-    
+
     const allTds = Array.from(currentRow.children);
     const startColIndex = allTds.indexOf(cellInput.closest('td'));
 
@@ -410,16 +401,17 @@ window.handleModalGridPaste = function(e, cellInput) {
             addNewAlertRow(jobId, plate, epcNo, defaultQt, defaultSo, carModel, vinNo); 
             currentRow = tbody.lastElementChild; 
         }
-        
+
         const inputs = Array.from(currentRow.querySelectorAll('td')).map(td => td.querySelector('input, select'));
-        
+
         cols.forEach((colVal, j) => { 
             const targetInput = inputs[startColIndex + j];
             if (targetInput && !targetInput.readOnly) { 
-                targetInput.value = colVal.trim(); 
+                const raw=colVal.trim();
+                if(targetInput.type==='date'){const day=AppDates.valid(raw)?raw:AppDates.parse(raw);if(day===null){showToast('วันที่ต้องเป็น dd/mm/yyyy เช่น 04/12/2026','error');return;}targetInput.value=day;}else targetInput.value=raw;
                 targetInput.classList.add('bg-emerald-100', 'transition-colors'); 
                 setTimeout(() => targetInput.classList.remove('bg-emerald-100'), 800); 
-                
+
                 if (targetInput.classList.contains('dyn-partno')) {
                     autoFillDynName(targetInput);
                 }
@@ -448,6 +440,7 @@ async function saveSAAlertUpdate(e) {
     const rows = document.querySelectorAll('#modal_dynamic_table_container tbody tr');
     const updates = [];
 
+
     let currentJobId = '';
     let currentPlate = '';
     if (rows.length > 0) {
@@ -456,21 +449,22 @@ async function saveSAAlertUpdate(e) {
     }
 
     rows.forEach(tr => {
-        if(tr.style.display === 'none') return;
+
 
         const isNew = tr.getAttribute('data-id') === 'new';
         const partName = tr.querySelector('.dyn-name').value.trim();
         const partNo = tr.querySelector('.dyn-partno').value.trim();
 
         if (isNew && !partName && !partNo) return;
-        
+
         const rawRcv = tr.querySelector('.dyn-rcv').value;
         const rawEta = tr.querySelector('.dyn-eta').value;
-        
+
         const qtRaw = tr.querySelector('.dyn-qt').value.trim();
         const soRaw = tr.querySelector('.dyn-so').value.trim();
 
         updates.push({
+            source_row:tr,
             id: tr.getAttribute('data-id'),
             report_id: tr.getAttribute('data-jobid') || currentJobId,
             job_id: tr.getAttribute('data-jobid') || currentJobId,
@@ -492,7 +486,11 @@ async function saveSAAlertUpdate(e) {
         });
     });
 
-    if (updates.length === 0) return closeAlertModal();
+
+    const fields=['epc_no','part_no','part_main_no','part_name','part_type','qty_ordered','qt_no','so_no','order_status','est_arrival_date','received_date','notes'];
+    const normalize=(key,value)=>key==='qty_ordered'?String(Number(value)||1):key.endsWith('_date')?String(value||'').slice(0,10):String(value||'').trim();
+    const changed=updates.filter(u=>u.id==='new'||!fields.every(key=>normalize(key,u[key])===normalize(key,(partsById.get(String(u.id))?.[key]??(key==='part_type'?'หลัก':key==='qt_no'?reportsById.get(String(u.job_id))?.qt_no?.split(',')[0].trim():key==='so_no'?reportsById.get(String(u.job_id))?.so_no?.split(',')[0].trim():null)))));
+    if(!changed.length){showToast('ไม่มีข้อมูลเปลี่ยนแปลง','info');return;}
 
     const btn = e.target.querySelector('button[type="submit"]');
     const originalBtnHtml = btn.innerHTML;
@@ -501,10 +499,10 @@ async function saveSAAlertUpdate(e) {
         btn.innerHTML = '<i class="fa-solid fa-spinner fa-spin"></i> กำลังบันทึก...'; 
         btn.disabled = true;
 
-        for (const u of updates) {
+        for (const u of changed) {
             if (u.id === 'new') {
                 const todayStr = new Date().toISOString().split('T')[0];
-                const currentBranch = sessionStorage.getItem('emp_branch') || 'สำนักงานใหญ่';
+                const currentBranch = reportsById.get(String(u.job_id))?.branch_name || userBranch;
 
                 const res = await fetch(`${API_BASE_URL}/api/part-orders`, {
                     method: 'POST', headers: {'Content-Type': 'application/json'},
@@ -519,13 +517,12 @@ async function saveSAAlertUpdate(e) {
                         order_date: todayStr, epc_no: u.epc_no, notes: u.notes, branch_name: currentBranch
                     })
                 });
-                
-                if(!res.ok) {
-                    const errTxt = await res.text();
-                    console.error("Save POST Failed Error:", errTxt); // 🌟 โชว์ Error ใน Console ให้เห็นชัดๆ
-                    alert(`❌ ระบบปฏิเสธการบันทึก: \n${errTxt}`);
-                    throw new Error("Failed to POST new row");
-                }
+
+                const result=await res.json();if(!res.ok)throw Error(result.error||'บันทึกแถวใหม่ไม่สำเร็จ');
+                const saved=result.data;if(!saved?.order_id)throw Error('ไม่พบรหัสรายการที่บันทึก');
+                const sourceRow=u.source_row;
+                if(sourceRow)sourceRow.setAttribute('data-id',String(saved.order_id));
+                allPartOrders.push(saved);indexParts();
             } else {
                 const payload = {
                     epc_no: u.epc_no, part_no: u.part_no, part_main_no: u.part_main_no, 
@@ -539,26 +536,15 @@ async function saveSAAlertUpdate(e) {
                     body: JSON.stringify(payload)
                 });
 
-                if (!res.ok) {
-                    for (const field of Object.keys(payload)) {
-                        let valToSend = payload[field];
-                        if(valToSend === '') valToSend = null;
-                        
-                        const fastRes = await fetch(`${API_BASE_URL}/api/part-orders/${u.id}/fast`, {
-                            method: 'PUT', headers: {'Content-Type': 'application/json'},
-                            body: JSON.stringify({ field, value: valToSend })
-                        });
-                        if (!fastRes.ok) {
-                            console.error(`Save PUT Failed for field: ${field}`);
-                        }
-                    }
-                }
+                if(!res.ok){const error=await res.json();throw Error(error.error||'บันทึกรายการไม่สำเร็จ');}
+                Object.assign(partsById.get(String(u.id))||{},payload);
+
             }
         } 
 
         if(typeof showToast === 'function') showToast('อัปเดตข้อมูลอะไหล่เรียบร้อย!', 'success');
-        
-        await new Promise(resolve => setTimeout(resolve, 500));
+
+
 
         if (typeof fetchAllData === 'function') {
             await fetchAllData(); 
@@ -571,7 +557,7 @@ async function saveSAAlertUpdate(e) {
         }
 
     } catch(err) {
-        if(typeof showToast === 'function') showToast('เกิดข้อผิดพลาด! กรุณากด F12 ดู Console', 'error');
+        if(typeof showToast === 'function') showToast(err.message||'บันทึกไม่สำเร็จ กรุณาลองใหม่', 'error');
         console.error("Save Error Process:", err);
     } finally {
         btn.innerHTML = originalBtnHtml || '<i class="fa-solid fa-floppy-disk"></i> บันทึกข้อมูล';
@@ -585,8 +571,8 @@ async function saveSAAlertUpdate(e) {
 function renderMasterTable() {
     const tbody = document.getElementById('master_table_body'); if(!tbody) return;
     if (allMasterPartsCache.length === 0) { tbody.innerHTML = `<tr><td colspan="8" class="text-center py-10 text-slate-400 font-bold bg-white">ไม่มีข้อมูลมาสเตอร์อะไหล่</td></tr>`; return; }
-    
-    tbody.innerHTML = allMasterPartsCache.map(m => `
+
+    tbody.innerHTML = pagePartsRows('master',allMasterPartsCache).map(m => `
         <tr class="hover:bg-slate-50 transition-colors border-b border-slate-100">
             <td class="font-mono text-blue-700 font-bold px-4 py-2.5">${m.part_no}</td>
             <td class="font-bold text-slate-800 px-4 py-2.5">${m.part_name}</td>
@@ -647,7 +633,7 @@ async function saveMasterPart() {
         const url = id ? `${API_BASE_URL}/api/parts/${id}` : `${API_BASE_URL}/api/parts`;
         const method = id ? 'PUT' : 'POST';
         const res = await fetch(url, { method, headers: {'Content-Type': 'application/json'}, body: JSON.stringify(payload) });
-        if(res.ok) { if(typeof showToast === 'function') showToast('บันทึกมาสเตอร์สำเร็จ!'); closeMasterModal(); loadAllData(); } else throw new Error();
+        if(res.ok) { if(typeof showToast === 'function') showToast('บันทึกมาสเตอร์สำเร็จ!'); closeMasterModal(); await ensureMaster(true);renderMasterTable(); } else throw new Error();
     } catch(e) { if(typeof showToast === 'function') showToast('บันทึกล้มเหลว', 'error'); }
 }
 
@@ -655,14 +641,14 @@ async function deleteMaster(id) {
     if(!confirm('🚨 ยืนยันการลบข้อมูลมาสเตอร์นี้?')) return;
     try {
         const res = await fetch(`${API_BASE_URL}/api/parts/${id}`, { method: 'DELETE' });
-        if(res.ok) { if(typeof showToast === 'function') showToast('ลบมาสเตอร์สำเร็จ'); loadAllData(); } else throw new Error();
+        if(res.ok) { if(typeof showToast === 'function') showToast('ลบมาสเตอร์สำเร็จ'); await ensureMaster(true);renderMasterTable(); } else throw new Error();
     } catch(e) { if(typeof showToast === 'function') showToast('ลบไม่สำเร็จ', 'error'); }
 }
 
 function renderCarModelsCheckbox(selectedStr) {
     const container = document.getElementById('master_car_models_container'); if(!container) return;
     const selectedArr = selectedStr.split(',').map(s => s.trim());
-    
+
     fetch(`${API_BASE_URL}/api/car-models`).then(async r => {
         if(r.ok) {
             const data = await r.json();

@@ -1,6 +1,7 @@
 <!DOCTYPE html>
 <html lang="th">
 <head>
+<script src="/date_format.js?v=20261204.2"></script>
     <meta charset="UTF-8">
     <meta http-equiv="Cache-Control" content="no-cache, no-store, must-revalidate">
     <meta http-equiv="Pragma" content="no-cache">
@@ -338,7 +339,7 @@ function exportSelectedToExcel() {
     const ws = XLSX.utils.json_to_sheet(rows);
     const wb = XLSX.utils.book_new();
     XLSX.utils.book_append_sheet(wb, ws, 'Repair_Board');
-    const todayStr = new Date().toLocaleDateString('en-CA', { timeZone: 'Asia/Bangkok' });
+    const todayStr = new Date().toLocaleDateString('en-GB',{timeZone:'Asia/Bangkok',calendar:'gregory',day:'2-digit',month:'2-digit',year:'numeric'});
     XLSX.writeFile(wb, `กระดานคิวซ่อม_${todayStr}.xlsx`);
 }
 
@@ -503,6 +504,6 @@ function render(groupedData) {
 }
 </script>
 
-<script src="job_followups.js?v=20261202.3"></script>
+<script src="job_followups.js?v=20261204.2"></script>
 </body>
 </html>

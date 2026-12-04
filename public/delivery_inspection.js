@@ -159,6 +159,7 @@ function prepareDeliveryPrintDiagram(){
 window.addEventListener('beforeprint',()=>{
  if(document.getElementById('deliveryCanvas')){renderDeliveryObjects(false);prepareDeliveryPrintDiagram();}
  document.querySelectorAll('#deliveryPrintArea input[type="date"]').forEach(input=>{
-  if(input.nextElementSibling?.classList.contains('delivery-date-print'))input.nextElementSibling.textContent=input.value?input.value.split('-').reverse().join('/'):'....... / ....... / ........';
+  const printDate=input.closest('.app-date-control')?.nextElementSibling||input.nextElementSibling;
+  if(printDate?.classList.contains('delivery-date-print'))printDate.textContent=input.value?input.value.split('-').reverse().join('/'):'....... / ....... / ........';
  });
 });

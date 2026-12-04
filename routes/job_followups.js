@@ -12,6 +12,10 @@ function scope(employee,args,alias='f'){
  return `${alias}.branch=$${args.length-1} AND (${alias}.created_by=$${args.length} OR ${alias}.assignee_id=$${args.length})`;
 }
 router.use('/job-followups',(req,res,next)=>{res.set('Cache-Control','no-store');next();});
+router.get('/job-followups/internal/recipients',async(req,res)=>{try{
+ const employee=await employeeFor(pool,req),branch=branchKey(req.query.branch||employee.branch_name);if(!branch)throw service.fail('สาขาไม่ถูกต้อง');
+ const employees=await service.employeesFor(pool,employee,branch);res.json({branch,employees,defaultAssigneeId:null,manager:isManager(employee)});
+}catch(e){error(res,e);}});
 router.get('/job-followups/job/:id',async(req,res)=>{try{
  const employee=await employeeFor(pool,req),job=await service.jobFor(pool,employee,req.params.id),employees=await service.employeesFor(pool,employee,job.branch);
  const exact=employees.find(e=>String(e.employee_id)===job.sa_owner_employee_id);

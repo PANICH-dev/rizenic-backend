@@ -116,7 +116,7 @@ document.addEventListener('DOMContentLoaded', () => {
 
     const today = new Date();
     if(document.getElementById('current_date_display')) {
-        document.getElementById('current_date_display').innerText = today.toLocaleDateString('th-TH', { year: 'numeric', month: 'long', day: 'numeric' });
+        document.getElementById('current_date_display').innerText = today.toLocaleDateString('en-GB',{timeZone:'Asia/Bangkok',calendar:'gregory',day:'2-digit',month:'2-digit',year:'numeric'});
     }
 
     if(document.getElementById('dash_start_date')) document.getElementById('dash_start_date').value = getFirstDayOfMonth();

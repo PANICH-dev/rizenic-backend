@@ -1,3 +1,6 @@
+const Dates=require('../public/date_format');
+const Parts=require('../public/part_readiness');
+const {ACTIVE_ORDER,COMPLETE_ORDER,LINK_ID}=require('./parts_workspace');
 const Visits=require('../public/vehicle_visits');
 // First outstanding workflow step wins for multiple Jobs in the same SA's vehicle visit.
 const WORK_STATES=[
@@ -21,7 +24,7 @@ const groupVehicleVisits=Visits.group;
 function personHasData(p){return (p.overdue_arrival||0)>0||(p.overdue_delivery||0)>0||(p.in_hand||0)>0||p.insurance.today>0||['received','arrival','delivery'].some(k=>p[k].today>0||p[k].month>0)||p.overdue>0;}
 function buildVehicleReport(jobs,date,branch){
  const monthStart=date.slice(0,7)+'-01',people=new Map(),pending=[];
- const person=name=>{name=String(name||'').trim()||'ไม่ระบุ SA';if(!people.has(name))people.set(name,{sa:name,...Object.fromEntries(METRICS.map(key=>[key,{today:0,month:0}])),pending:0,in_hand:0,on_time:0,late:0,unknown_target:0,overdue:0,overdue_arrival:0,overdue_delivery:0,work_statuses:[],approval_waiting:{within_three_days:0,over_three_days:0,missing_checkin:0},sources:[]});return people.get(name);};
+ const person=name=>{name=String(name||'').trim()||'ไม่ระบุ SA';if(!people.has(name))people.set(name,{sa:name,...Object.fromEntries(METRICS.map(key=>[key,{today:0,month:0}])),pending:0,in_hand:0,on_time:0,late:0,unknown_target:0,overdue:0,overdue_arrival:0,overdue_delivery:0,work_statuses:[],approval_waiting:{within_three_days:0,over_three_days:0,missing_checkin:0},parts_waiting:{waiting:0,complete:0,no_order:0},sources:[]});return people.get(name);};
  function add(name,kind,day){if(!day||day<monthStart||day>date)return null;const p=person(name);p[kind].month++;if(day===date)p[kind].today++;return p;}
  // Credit the first contact once per service visit; later Jobs do not create another customer receipt.
  for(const visit of groupVehicleVisits(jobs)){
@@ -50,6 +53,7 @@ function buildVehicleReport(jobs,date,branch){
     const first=outstanding.filter(j=>owner(j)===sa).sort((a,b)=>workOrder(Visits.code(a))-workOrder(Visits.code(b))||Number(a.id)-Number(b.id))[0];
     const code=Visits.code(first),label=WORK_STATES.find(([n])=>n===code)[1];
     let state=p.work_statuses.find(s=>s.code===code);if(!state){state={code,label,count:0};p.work_statuses.push(state);}state.count++;
+    if(code===6)p.parts_waiting[Parts.visit(live)]++;
     if(code===3){
      const submitted=live.map(j=>eventDay(j.insurance_checkin_at));
      const start=submitted.every(Boolean)?submitted.sort().at(-1):null;
@@ -91,23 +95,25 @@ function formatSAReport(report){
 }
 function approvalWaitLines(p){
  const counts=p.approval_waiting||{};
- return [['within_three_days','ภายใน 3 วัน'],['over_three_days','เกิน 3 วัน'],['missing_checkin','ยังไม่เช็กอินเสนอ']]
+ return [['within_three_days','ภายใน 3 วัน'],['over_three_days','รออนุมัติเกิน 3 วัน'],['missing_checkin','ยังไม่เช็กอินเสนอ']]
   .filter(([key])=>counts[key]>0).map(([key,label])=>'  '+label+': '+counts[key]+' คัน');
 }
+function partsWaitLines(p){return [['waiting','รออะไหล่'],['complete','อะไหล่ครบแล้ว'],['no_order','ยังไม่มีรายการสั่ง']].filter(([key])=>p.parts_waiting?.[key]>0).map(([key,label])=>'  '+label+': '+p.parts_waiting[key]+' คัน');}
 function formatNavaminReport(report){
  const instant=new Date(report.date+'T00:00:00+07:00');
- const thaiDate=new Intl.DateTimeFormat('th-TH',{day:'numeric',month:'long',year:'numeric',timeZone:'Asia/Bangkok'}).format(instant);
+ const thaiDate=Dates.date(report.date);
  const month=new Intl.DateTimeFormat('th-TH',{month:'short',timeZone:'Asia/Bangkok'}).format(instant);
- const lines=['📊 ผลงาน SA — นวมินทร์','ประจำวันที่ '+thaiDate,'เดือนนี้: 1–'+Number(report.date.slice(8,10))+' '+month,'รอเสนอ = ค้างทั้งหมด • หน่วย: คัน',''];
+ const lines=['📊 ผลงาน SA — นวมินทร์','ประจำวันที่ '+thaiDate,'เดือนนี้: '+Dates.date(report.month_start)+'–'+Dates.date(report.date),'รอเสนอ = ค้างทั้งหมด • หน่วย: คัน',''];
  const period=(label,v)=>label+': วันนี้ '+v.today+' | เดือนนี้ '+v.month+' คัน';
- const visible=report.people.filter(p=>p.work_statuses?.some(state=>state.code===3&&state.count>0)||p.pending>0||p.insurance.today>0||['received','arrival','delivery'].some(key=>p[key].today>0||p[key].month>0));
+ const visible=report.people.filter(p=>p.work_statuses?.some(state=>[3,6].includes(state.code)&&state.count>0)||p.pending>0||p.insurance.today>0||['received','arrival','delivery'].some(key=>p[key].today>0||p[key].month>0));
  if(!visible.length)lines.push('ไม่มีผลงานหรือรายการค้าง');
  for(const p of visible){
   lines.push('👤 '+p.sa);
   if(p.pending)lines.push('รอเสนอประกัน: '+p.pending+' คัน');
-  if(p.insurance.today)lines.push('ส่งขออนุมัติวันนี้: '+p.insurance.today+' คัน');
+  if(p.insurance.today)lines.push('นำเสนอประกันวันนี้: '+p.insurance.today+' คัน');
   const approval=p.work_statuses?.find(state=>state.code===3);
   if(approval?.count)lines.push('รอประกันอนุมัติ: '+approval.count+' คัน',...approvalWaitLines(p));
+  const parts=p.work_statuses?.find(state=>state.code===6);if(parts?.count)lines.push('สั่งอะไหล่: '+parts.count+' คัน',...partsWaitLines(p));
   if(['received','arrival','delivery'].some(key=>p[key].today>0||p[key].month>0))lines.push('');
   if(p.received.today||p.received.month){
    lines.push(period('รับลูกค้า',p.received));
@@ -122,9 +128,9 @@ function formatNavaminReport(report){
 }
 function formatRangsitReport(report){
  const instant=new Date(report.date+'T00:00:00+07:00');
- const thaiDate=new Intl.DateTimeFormat('th-TH',{day:'numeric',month:'long',year:'numeric',timeZone:'Asia/Bangkok'}).format(instant);
+ const thaiDate=Dates.date(report.date);
  const month=new Intl.DateTimeFormat('th-TH',{month:'short',timeZone:'Asia/Bangkok'}).format(instant);
- const lines=['📊 ผลงาน SA — '+(report.branch==='Navamin'?'นวมินทร์':'รังสิต'),'ประจำวันที่ '+thaiDate,'เดือนนี้: 1–'+Number(report.date.slice(8,10))+' '+month,'งานค้าง = ยอดปัจจุบัน • หน่วย: คัน',''];
+ const lines=['📊 ผลงาน SA — '+(report.branch==='Navamin'?'นวมินทร์':'รังสิต'),'ประจำวันที่ '+thaiDate,'เดือนนี้: '+Dates.date(report.month_start)+'–'+Dates.date(report.date),'งานค้าง = ยอดปัจจุบัน • หน่วย: คัน',''];
  const period=(label,value)=>label+': วันนี้ '+value.today+' | เดือนนี้ '+value.month+' คัน';
  // Bound list rows for a narrow LINE bubble; keep each label/count pair together.
  const listRows=items=>{
@@ -137,7 +143,7 @@ function formatRangsitReport(report){
   lines.push('━━━━━━━━━━━━','👤 '+p.sa);
   if(p.in_hand)lines.push('งานในมือ: '+p.in_hand+' คัน');
 
-  if(p.insurance.today)lines.push('ส่งขออนุมัติวันนี้: '+p.insurance.today+' คัน');
+  if(p.insurance.today)lines.push('นำเสนอประกันวันนี้: '+p.insurance.today+' คัน');
   if(p.received.today||p.received.month||p.arrival.today||p.arrival.month||p.delivery.today||p.delivery.month)lines.push('');
   if(p.received.today||p.received.month){
    lines.push(period('รับลูกค้า',p.received));
@@ -151,7 +157,7 @@ function formatRangsitReport(report){
   if(states.length){
    lines.push('','📋 งานค้างตามสถานะ:');
    let items=[];for(const state of states){
-    if(state.code===3){listRows(items);items=[];lines.push('  '+state.label+' '+state.count,...approvalWaitLines(p));}
+    if([3,6].includes(state.code)){listRows(items);items=[];lines.push('  '+state.label+' '+state.count,...(state.code===3?approvalWaitLines(p):partsWaitLines(p)));}
     else items.push(state.label+' '+state.count);
    }listRows(items);
   }
@@ -166,6 +172,11 @@ function formatRangsitReport(report){
 const REPORT_SQL=`WITH jobs AS (
  SELECT id,sa_owner,car_plate,vin_no,service_visit_no,claim_no,customer_source,contact_date::date::text AS contact_date,arrived_date::date::text AS arrived_date,insurance_checkin_at,insurance_checkin_recorded_at,insurance_checkin_sa,repair_finish_date::date::text AS repair_finish_date,target_finish_date::date::text AS target_finish_date,delivery_date::date::text AS delivery_date,job_status,is_parked,arrival_checkin_at,delivery_checkin_at,branch_name
  FROM rizenicreport WHERE CASE WHEN branch_name ~* '(รังสิต|rangsit|คลองหลวง)' THEN 'Rangsit' WHEN branch_name ~* '(นวมินทร์|navamin|nawamin)' THEN 'Navamin' ELSE branch_name END=$2
-) SELECT * FROM jobs WHERE $1::date IS NOT NULL`;
+), order_totals AS (
+ SELECT ${LINK_ID} AS job_id,COUNT(*) FILTER(WHERE ${ACTIVE_ORDER})::int AS parts_order_count,
+ COUNT(*) FILTER(WHERE ${ACTIVE_ORDER} AND NOT (${COMPLETE_ORDER}))::int AS parts_pending_count
+ FROM rizenic_part_orders p JOIN jobs j ON j.id::text=${LINK_ID} GROUP BY ${LINK_ID}
+) SELECT jobs.*,COALESCE(o.parts_order_count,0) AS parts_order_count,COALESCE(o.parts_pending_count,0) AS parts_pending_count
+ FROM jobs LEFT JOIN order_totals o ON o.job_id=jobs.id::text WHERE $1::date IS NOT NULL`;
 async function getSAReport(pool,date,branch){const result=await pool.query(REPORT_SQL,[date,branch]);return buildVehicleReport(result.rows,date,branch);}
 module.exports={validDay,bangkokDay,buildVehicleReport,groupVehicleVisits,formatSAReport,getSAReport,REPORT_SQL,DELIVERED,ARRIVED};
