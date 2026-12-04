@@ -26,6 +26,7 @@ app.use(express.static(path.join(__dirname, 'public'), {
 app.use('/api', require('./routes/auth'));
 app.use('/api', require('./routes/tracking'));
 app.use('/api', require('./routes/job_followups'));
+app.use('/api', require('./routes/maintenance'));
 app.use('/api', require('./routes/line_settings'));
 app.use('/api', require('./routes/line_customers'));
 app.use('/api', require('./routes/utils'));

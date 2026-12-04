@@ -2,8 +2,10 @@ const {branchKey,isManager}=require('./line_channels');
 const fail=(message,status=400)=>Object.assign(Error(message),{status});
 const identity=e=>String(e.employee_id);
 const sameBranch=(e,branch)=>branchKey(e.branch_name)===branch;
-function canView(e,row){return isManager(e)||(sameBranch(e,row.branch)&&[String(row.created_by),String(row.assignee_id)].includes(identity(e)));}
-function canReview(e,row){return isManager(e)||(sameBranch(e,row.branch)&&String(row.created_by)===identity(e));}
+const internal=row=>row.job_reference==='INTERNAL';
+const participant=(e,row)=>[String(row.created_by),String(row.assignee_id)].includes(identity(e));
+function canView(e,row){return internal(row)?participant(e,row):isManager(e)||(sameBranch(e,row.branch)&&participant(e,row));}
+function canReview(e,row){return internal(row)?String(row.created_by)===identity(e):isManager(e)||(sameBranch(e,row.branch)&&String(row.created_by)===identity(e));}
 function text(value,max,label){if(typeof value!=='string'||!value.trim()||value.trim().length>max)throw fail(label+'ไม่ถูกต้อง');return value.trim();}
 function id(value){if(!/^[1-9]\d*$/.test(String(value||'')))throw fail('รหัสไม่ถูกต้อง');return String(value);}
 function due(value){if(value==null||value==='')return null;if(typeof value!=='string'||!/^\d{4}-\d{2}-\d{2}$/.test(value)||!Number.isFinite(Date.parse(value+'T00:00:00Z'))||new Date(value+'T00:00:00Z').toISOString().slice(0,10)!==value)throw fail('วันที่ไม่ถูกต้อง');return value;}
@@ -19,7 +21,8 @@ function actionStatus(employee,row,action){
  }
  if(['return','close'].includes(action)){
   if(!canReview(employee,row))throw fail('เฉพาะผู้แจ้งหรือ Manager/BA เท่านั้นที่ตรวจรับได้',403);
-  if(row.status!=='review')throw fail('ต้องส่งตรวจรับก่อนปิดหรือส่งกลับเรื่อง',409);
+  if(action==='close'&&String(row.created_by)===identity(employee))return 'closed';
+  if(row.status!=='review')throw fail('ต้องส่งตรวจรับก่อนส่งกลับเรื่อง หรือให้ผู้เปิดเรื่องปิดเคส',409);
   return action==='close'?'closed':'in_progress';
  }
  throw fail('คำสั่งไม่ถูกต้อง');
@@ -62,4 +65,4 @@ async function change(pool,employee,followupId,body={}){
   await c.query('INSERT INTO public.job_followup_messages(followup_id,author_id,message,action) VALUES($1,$2,$3,$4)',[row.id,identity(employee),message,body.action]);return result;
  });
 }
-module.exports={fail,identity,canView,canReview,id,due,text,actionStatus,transaction,employeesFor,jobFor,create,change};
+module.exports={fail,identity,internal,participant,canView,canReview,id,due,text,actionStatus,transaction,employeesFor,jobFor,create,change};
