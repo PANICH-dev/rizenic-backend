@@ -30,11 +30,15 @@ function buildVehicleReport(jobs,date,branch){
  for(const job of jobs){
   const finish=dateOnly(job.repair_finish_date),target=dateOnly(job.target_finish_date),completed=add(owner(job),'completed',finish);
   if(completed){if(!target)completed.unknown_target++;else if(finish<=target)completed.on_time++;else completed.late++;}
-  if(target&&target<date&&(!finish||finish>date)&&!DELIVERED.has(String(job.job_status||'').trim())&&String(job.job_status||'').trim()!=='22.ปิดงาน'&&!cancelled(job))person(owner(job)).overdue++;
+
  }
  for(const group of groupVehicleVisits(active)){
   const live=group.filter(j=>!Visits.terminal(j));
-  if(!live.some(Visits.delivered))for(const sa of new Set(live.filter(Visits.active).map(owner)))person(sa).in_hand++;
+  if(!live.some(Visits.delivered)){
+   for(const sa of new Set(live.filter(Visits.active).map(owner)))person(sa).in_hand++;
+   const overdue=live.filter(j=>{const target=dateOnly(j.target_finish_date),finish=dateOnly(j.repair_finish_date);return target&&target<date&&(!finish||finish>date);});
+   for(const sa of new Set(overdue.map(owner)))person(sa).overdue++;
+  }
 
   const confirmed=group.filter(job=>!!eventDay(job.insurance_checkin_at));
   if(confirmed.length===group.length){
@@ -63,23 +67,24 @@ function buildVehicleReport(jobs,date,branch){
 function formatSAReport(report){
  const instant=new Date(report.date+'T00:00:00+07:00');
  const thaiDate=new Intl.DateTimeFormat('th-TH',{day:'numeric',month:'long',year:'numeric',timeZone:'Asia/Bangkok'}).format(instant);
- const month=new Intl.DateTimeFormat('th-TH',{month:'long',year:'numeric',timeZone:'Asia/Bangkok'}).format(instant);
- const lines=['📊 ผลงาน SA — '+(report.branch==='Navamin'?'นวมินทร์':'รังสิต'),'ประจำวันที่ '+thaiDate,'วันนี้ = ผลงานเฉพาะวันที่รายงาน','สะสมเดือน = รวมวันที่ 1–'+Number(report.date.slice(8,10))+' '+month,'งานในมือ / รอเสนอค้าง = งานค้างทั้งหมด ณ ปัจจุบัน','รับลูกค้า / เข้าจอด / ส่งมอบ: นับคันต่อรอบบริการ หลาย Job ไม่นับซ้ำ',''];
- const period=(label,value)=>label+': วันนี้ '+value.today+' คัน | สะสมเดือน '+value.month+' คัน';
+ const month=new Intl.DateTimeFormat('th-TH',{month:'short',timeZone:'Asia/Bangkok'}).format(instant);
+ const lines=['📊 ผลงาน SA — '+(report.branch==='Navamin'?'นวมินทร์':'รังสิต'),'ประจำวันที่ '+thaiDate,'เดือนนี้: 1–'+Number(report.date.slice(8,10))+' '+month,'งานค้าง = ยอดปัจจุบัน • หน่วย: คัน',''];
+ const period=(label,value)=>label+': วันนี้ '+value.today+' | เดือนนี้ '+value.month+' คัน';
  const visible=report.people.filter(personHasData);if(!visible.length)lines.push('ไม่มีผลงานหรือรายการค้าง');
  for(const p of visible){
   lines.push('👤 '+p.sa);
   if(p.in_hand)lines.push('งานในมือ: '+p.in_hand+' คัน');
-  if(p.pending)lines.push('รอเสนอประกันค้างทั้งหมด: '+p.pending+' คัน');
+  if(p.pending)lines.push('รอเสนอประกัน: '+p.pending+' คัน');
   if(p.insurance.today)lines.push('เสนอวันนี้: '+p.insurance.today+' คัน');
   if(p.received.today||p.received.month){
    lines.push(period('รับลูกค้า',p.received));
    const sources=[...p.sources].sort((a,b)=>(a.name==='ไม่ระบุ')-(b.name==='ไม่ระบุ')||a.name.localeCompare(b.name,'th'));
-   for(const source of sources)if(source.today||source.month)lines.push('  '+period(source.name==='ไม่ระบุ'?'ไม่ระบุแหล่งที่มา':source.name,source));
+   const sourceLine=(label,key)=>{const items=sources.filter(s=>s[key]>0).map(s=>(s.name==='ไม่ระบุ'?'ไม่ระบุ':s.name)+' '+s[key]);if(items.length)lines.push('  '+label+': '+items.join(' • '));};
+   sourceLine('ที่มาวันนี้','today');sourceLine('ที่มาเดือนนี้','month');
   }
   if(p.arrival.today||p.arrival.month)lines.push(period('รถเข้าจอด',p.arrival));
   if(p.delivery.today||p.delivery.month)lines.push(period('ส่งมอบรถ',p.delivery));
-  if(p.overdue)lines.push('ค้างเกินกำหนดซ่อม: '+p.overdue+' ใบงาน');
+  if(p.overdue)lines.push('ซ่อมเกินกำหนด: '+p.overdue+' คัน');
   lines.push('');
  }
  return lines.join('\n').trim();
