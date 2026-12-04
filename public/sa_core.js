@@ -323,12 +323,7 @@ window.addPipelineRow = function(claim = '', qt = '', so = '', bl = '') {
                 <div class="w-10 h-10 rounded-full bg-indigo-100 text-indigo-600 flex items-center justify-center font-black mb-3 border-2 border-indigo-300 group-hover:scale-110 transition-transform">1</div>
                 <label class="label-text text-indigo-800 text-[10px]">เลขที่ เคลม/รับแจ้ง</label>
                 <input type="text" class="pipe-claim w-full mt-1 text-center font-mono font-black text-indigo-700 border-b-2 border-indigo-200 focus:border-indigo-500 outline-none bg-transparent py-1 uppercase" placeholder="ระบุเลขที่..." value="${claim}">
-                <div data-checkin-group class="mt-3 w-full flex flex-col gap-1">
-                    <label class="text-xs text-indigo-800">วันที่เสนอประกันจริง</label>
-                    <input type="date" class="insurance-event-date minimal-input" aria-label="วันที่เสนอประกันจริง">
-                    <button type="button" data-kind="insurance" class="checkin-action rounded-lg bg-indigo-700 text-white text-xs px-2 py-2 disabled:opacity-50" onclick="SAActivity.checkin('insurance',this)">ยืนยันเสนอประกัน</button>
-                    <span class="checkin-status text-[10px] text-slate-500"></span>
-                </div>
+
             </div>
 
             <i class="fa-solid fa-chevron-right text-slate-300 md:self-center hidden md:block text-xl"></i>
@@ -749,6 +744,11 @@ async function submitSaForm(event) {
     formData.main_part_name = cleanMainParts.join(' , '); 
     formData.sub_part_name = cleanSubParts.join(' , ');
 
+    if(window.SAActivity?.beforeJobSave&&!await window.SAActivity.beforeJobSave(formData)){
+        if(btnSubmit){btnSubmit.innerHTML=editId?'บันทึกอัปเดตใบงานซ่อม':'บันทึกข้อมูลและดำเนินการ';btnSubmit.disabled=false;}
+        return;
+    }
+
     const url = editId ? `${API_BASE_URL}/api/report/${editId}` : `${API_BASE_URL}/api/report`;
     const method = editId ? 'PUT' : 'POST';
 
@@ -889,6 +889,8 @@ async function submitSaForm(event) {
                 cancelEditMode();
             }
         }
+
+        if(savedJobId) await window.SAActivity?.afterJobSaved(savedJobId);
 
     } catch (e) { 
         alert('❌ เครือข่ายขัดข้อง'); 

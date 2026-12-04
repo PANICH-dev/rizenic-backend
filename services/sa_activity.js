@@ -21,7 +21,7 @@ const groupVehicleVisits=Visits.group;
 function personHasData(p){return (p.overdue_arrival||0)>0||(p.overdue_delivery||0)>0||(p.in_hand||0)>0||p.insurance.today>0||['received','arrival','delivery'].some(k=>p[k].today>0||p[k].month>0)||p.overdue>0;}
 function buildVehicleReport(jobs,date,branch){
  const monthStart=date.slice(0,7)+'-01',people=new Map(),pending=[];
- const person=name=>{name=String(name||'').trim()||'ไม่ระบุ SA';if(!people.has(name))people.set(name,{sa:name,...Object.fromEntries(METRICS.map(key=>[key,{today:0,month:0}])),pending:0,in_hand:0,on_time:0,late:0,unknown_target:0,overdue:0,overdue_arrival:0,overdue_delivery:0,work_statuses:[],sources:[]});return people.get(name);};
+ const person=name=>{name=String(name||'').trim()||'ไม่ระบุ SA';if(!people.has(name))people.set(name,{sa:name,...Object.fromEntries(METRICS.map(key=>[key,{today:0,month:0}])),pending:0,in_hand:0,on_time:0,late:0,unknown_target:0,overdue:0,overdue_arrival:0,overdue_delivery:0,work_statuses:[],approval_waiting:{within_three_days:0,over_three_days:0,missing_checkin:0},sources:[]});return people.get(name);};
  function add(name,kind,day){if(!day||day<monthStart||day>date)return null;const p=person(name);p[kind].month++;if(day===date)p[kind].today++;return p;}
  // Credit the first contact once per service visit; later Jobs do not create another customer receipt.
  for(const visit of groupVehicleVisits(jobs)){
@@ -50,6 +50,13 @@ function buildVehicleReport(jobs,date,branch){
     const first=outstanding.filter(j=>owner(j)===sa).sort((a,b)=>workOrder(Visits.code(a))-workOrder(Visits.code(b))||Number(a.id)-Number(b.id))[0];
     const code=Visits.code(first),label=WORK_STATES.find(([n])=>n===code)[1];
     let state=p.work_statuses.find(s=>s.code===code);if(!state){state={code,label,count:0};p.work_statuses.push(state);}state.count++;
+    if(code===3){
+     const submitted=live.map(j=>eventDay(j.insurance_checkin_at));
+     const start=submitted.every(Boolean)?submitted.sort().at(-1):null;
+     const age=start?Math.floor((Date.parse(date+'T00:00:00Z')-Date.parse(start+'T00:00:00Z'))/86400000):null;
+     const bucket=age===null||age<0?'missing_checkin':age>3?'over_three_days':'within_three_days';
+     p.approval_waiting[bucket]++;
+    }
    }
    const overdue=live.filter(j=>{const target=dateOnly(j.target_finish_date),finish=dateOnly(j.repair_finish_date);return target&&target<date&&(!finish||finish>date);});
    for(const sa of new Set(overdue.map(owner)))person(sa).overdue++;
@@ -82,18 +89,25 @@ function buildVehicleReport(jobs,date,branch){
 function formatSAReport(report){
  return report.branch==='Navamin'?formatNavaminReport(report):formatRangsitReport(report);
 }
+function approvalWaitLines(p){
+ const counts=p.approval_waiting||{};
+ return [['within_three_days','ภายใน 3 วัน'],['over_three_days','เกิน 3 วัน'],['missing_checkin','ยังไม่เช็กอินเสนอ']]
+  .filter(([key])=>counts[key]>0).map(([key,label])=>'  '+label+': '+counts[key]+' คัน');
+}
 function formatNavaminReport(report){
  const instant=new Date(report.date+'T00:00:00+07:00');
  const thaiDate=new Intl.DateTimeFormat('th-TH',{day:'numeric',month:'long',year:'numeric',timeZone:'Asia/Bangkok'}).format(instant);
  const month=new Intl.DateTimeFormat('th-TH',{month:'short',timeZone:'Asia/Bangkok'}).format(instant);
  const lines=['📊 ผลงาน SA — นวมินทร์','ประจำวันที่ '+thaiDate,'เดือนนี้: 1–'+Number(report.date.slice(8,10))+' '+month,'รอเสนอ = ค้างทั้งหมด • หน่วย: คัน',''];
  const period=(label,v)=>label+': วันนี้ '+v.today+' | เดือนนี้ '+v.month+' คัน';
- const visible=report.people.filter(p=>p.pending>0||p.insurance.today>0||['received','arrival','delivery'].some(key=>p[key].today>0||p[key].month>0));
+ const visible=report.people.filter(p=>p.work_statuses?.some(state=>state.code===3&&state.count>0)||p.pending>0||p.insurance.today>0||['received','arrival','delivery'].some(key=>p[key].today>0||p[key].month>0));
  if(!visible.length)lines.push('ไม่มีผลงานหรือรายการค้าง');
  for(const p of visible){
   lines.push('👤 '+p.sa);
   if(p.pending)lines.push('รอเสนอประกัน: '+p.pending+' คัน');
-  if(p.insurance.today)lines.push('เสนอวันนี้: '+p.insurance.today+' คัน');
+  if(p.insurance.today)lines.push('ส่งขออนุมัติวันนี้: '+p.insurance.today+' คัน');
+  const approval=p.work_statuses?.find(state=>state.code===3);
+  if(approval?.count)lines.push('รอประกันอนุมัติ: '+approval.count+' คัน',...approvalWaitLines(p));
   if(['received','arrival','delivery'].some(key=>p[key].today>0||p[key].month>0))lines.push('');
   if(p.received.today||p.received.month){
    lines.push(period('รับลูกค้า',p.received));
@@ -123,7 +137,7 @@ function formatRangsitReport(report){
   lines.push('━━━━━━━━━━━━','👤 '+p.sa);
   if(p.in_hand)lines.push('งานในมือ: '+p.in_hand+' คัน');
 
-  if(p.insurance.today)lines.push('เสนอวันนี้: '+p.insurance.today+' คัน');
+  if(p.insurance.today)lines.push('ส่งขออนุมัติวันนี้: '+p.insurance.today+' คัน');
   if(p.received.today||p.received.month||p.arrival.today||p.arrival.month||p.delivery.today||p.delivery.month)lines.push('');
   if(p.received.today||p.received.month){
    lines.push(period('รับลูกค้า',p.received));
@@ -134,7 +148,13 @@ function formatRangsitReport(report){
   if(p.arrival.today||p.arrival.month)lines.push(period('รถเข้าจอด',p.arrival));
   if(p.delivery.today||p.delivery.month)lines.push(period('ส่งมอบรถ',p.delivery));
   const states=[...(p.work_statuses||[])].filter(s=>s.count>0).sort((a,b)=>workOrder(a.code)-workOrder(b.code));
-  if(states.length){lines.push('','📋 งานค้างตามสถานะ:');listRows(states.map(s=>s.label+' '+s.count));}
+  if(states.length){
+   lines.push('','📋 งานค้างตามสถานะ:');
+   let items=[];for(const state of states){
+    if(state.code===3){listRows(items);items=[];lines.push('  '+state.label+' '+state.count,...approvalWaitLines(p));}
+    else items.push(state.label+' '+state.count);
+   }listRows(items);
+  }
   const late=[['เข้า',p.overdue_arrival],['เสร็จ',p.overdue],['ส่ง',p.overdue_delivery]].filter(([,count])=>count>0).map(([label,count])=>label+' '+count);
   lines.push('');
   if(late.length)lines.push('⚠️ เลยกำหนด: '+late.join(' • ')+' คัน');else lines.push('✅ ไร้โอเวอร์ดิว');

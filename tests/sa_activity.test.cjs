@@ -5,6 +5,7 @@ const cancellation=[];
 const jobs=new Map([['125',{id:125,sa_owner:'SA เอ'}],['123',{id:123,sa_owner:'SA เอ'}],['124',{id:124,sa_owner:''}]]),sources=[{id:1,name:'ออนไลน์',is_active:true}];
 const dbPath=require.resolve('../config/db');
 const pool={async query(sql,params=[]){
+ if(sql.startsWith('SELECT attname'))return{rows:['id','arrival_checkin_recorded_at','delivery_checkin_recorded_at'].map(attname=>({attname}))};
  if(schemaFailure)throw Object.assign(Error('missing'),{code:'42703'});
  if(sql.includes('checkin_cancel_history=')){
   const prefix=sql.match(/(insurance_checkin|arrival_checkin|delivery_checkin)_at=NULL/)[1],job=jobs.get(String(params[3]));
@@ -53,7 +54,7 @@ test('Sources can be created, duplicate rejected, renamed/deactivated without de
 test('Report uses vehicle data, source counts and hides empty staff',async()=>{
  const report=buildVehicleReport([{id:1,sa_owner:'เอ',car_plate:'A',contact_date:'2026-11-25',customer_source:'ออนไลน์',repair_finish_date:'2026-11-25',target_finish_date:'2026-11-25'},{id:2,sa_owner:'เอ',car_plate:'B',contact_date:'2026-11-01',customer_source:'หน้าร้าน'},{id:3,sa_owner:'ไม่มีผลงาน'}],'2026-11-25','Navamin');
  assert.deepEqual(report.people.find(x=>x.sa==='เอ').received,{today:1,month:2});assert.equal(report.people.find(x=>x.sa==='เอ').on_time,1);assert(!report.people.some(x=>x.sa==='ไม่มีผลงาน'));assert(formatSAReport(report).includes('ที่มาเดือนนี้: หน้าร้าน 1 • ออนไลน์ 1'));
- const response=await fetch(base+'/sa-performance?date=2026-11-25&branch=Navamin');assert.equal(response.status,200);assert((await response.json()).message.includes('เสนอวันนี้: 1 คัน'));
+ const response=await fetch(base+'/sa-performance?date=2026-11-25&branch=Navamin');assert.equal(response.status,200);assert((await response.json()).message.includes('ส่งขออนุมัติวันนี้: 1 คัน'));
  assert.equal((await fetch(base+'/sa-performance?date=bad&branch=all')).status,400);
 });
 test('Missing migration returns actionable error without exposing database details',async()=>{schemaFailure=true;const response=await fetch(base+'/customer-sources');assert.equal(response.status,500);assert((await response.json()).error.includes('20261125_sa_activity.sql'));schemaFailure=false;});
@@ -73,3 +74,5 @@ test('Arrival/delivery cancellation does not clear booking dates',async()=>{
 test('Cancellation without its history migration fails safely',async()=>{
  schemaFailure=true;const current=jobs.get('125').insurance_checkin_at;const response=await post('/report/125/checkin/insurance/cancel',{actor:'A',reason:'กดผิด',expected_at:current});assert.equal(response.status,500);assert((await response.json()).error.includes('20261125_checkin_cancel.sql'));assert.equal(jobs.get('125').insurance_checkin_at,current);schemaFailure=false;
 });
+
+test('Reconciliation requires an authenticated employee before inspecting or writing the job',async()=>{const response=await post('/report/123/reconcile-delivery-checkins',{arrival_date:'2026-11-01',delivery_date:'2026-11-02'});assert.equal(response.status,401);});

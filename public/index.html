@@ -4,6 +4,7 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>RIZENIC ERP - Service Advisor Portal</title>
+    <link rel="stylesheet" href="sa_checkins.css?v=20261204.3">
     <script src="https://cdn.tailwindcss.com"></script>
     <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.1/css/all.min.css">
     
@@ -257,6 +258,12 @@
                     <div id="doc_pipeline_container" class="space-y-6">
                         <!-- Javascript (sa_core.js) จะมาสร้างการ์ดในนี้ให้อัตโนมัติ -->
                     </div>
+                    <section id="sa-approval-checkin" data-checkin-group class="sa-approval-card" data-state="locked" aria-labelledby="sa-approval-title">
+                        <div class="sa-approval-heading"><div><h4 id="sa-approval-title" class="sa-approval-title">ส่งเรื่องขออนุมัติ</h4><p class="sa-approval-subtitle" data-insurance-job>บันทึกใบงานเพื่อเริ่มส่งเรื่อง</p></div><span class="sa-approval-badge" data-insurance-state role="status">บันทึกใบงานก่อน</span></div>
+                        <div class="sa-approval-controls"><label class="sa-approval-date">วันที่ส่งเรื่องจริง<input type="date" class="insurance-event-date" aria-label="วันที่ส่งเรื่องขออนุมัติจริง"></label><button type="button" data-kind="insurance" class="checkin-action" onclick="SAActivity.checkin('insurance',this)">ยืนยันส่งเรื่องขออนุมัติ</button></div>
+                        <p class="sa-approval-note">บันทึกครั้งเดียวต่อใบงาน ใช้ร่วมกันทุกชุดเอกสาร • ใช้รายการนี้นับยอดส่งขออนุมัติในรายงาน</p>
+                        <span class="checkin-status" role="status"></span>
+                    </section>
                 </div>
 
                 <!-- 🎨 บล็อก 3: ชิ้นส่วนและระดับความเสียหาย -->
@@ -428,7 +435,7 @@
                                 </div>
                                 <div>
                                     <label class="label-text">สถานะใบงาน (Job Status) <span class="text-red-500">*</span></label>
-                                    <select id="job_status" class="minimal-input bg-slate-50 font-bold border-slate-300" required onchange="autoMapRouting()">
+                                    <select id="job_status" class="minimal-input bg-slate-50 font-bold border-slate-300" required onchange="autoMapRouting(); SAActivity.onStatusChange(this.value)">
                                         <option value="">กำลังโหลด...</option>
                                     </select>
                                 </div>
@@ -908,8 +915,8 @@
 <script src="staff_session.js?v=20261126.1"></script>
     <script src="tracking_links.js?v=20261126.2"></script>
     <script src="sa_assignment.js?v=20261126.4"></script>
-    <script src="sa_core.js?v=20261126.6"></script>
-    <script src="sa_activity.js?v=20261126.4"></script>
+    <script src="sa_core.js?v=20261204.3"></script>
+    <script src="sa_activity.js?v=20261204.3"></script>
     <script src="sa_eclaim.js?v=20261124.7"></script>
     <script src="sa_parts.js?v=20261127.1"></script>
     <script src="sa_calendar.js?v=20261125.3"></script>
