@@ -71,6 +71,7 @@ function enterApp() {
     document.getElementById('display_emp_name').innerText = sessionStorage.getItem('emp_name') || 'Parts Admin';
     document.getElementById('display_branch').innerText = userBranch;
 
+    setupPartsBranchFilter();
     loadAllData();
 }
 
@@ -111,7 +112,25 @@ async function ensureMaster(force=false){
  try{await masterPending;}finally{masterPending=null;}
 }
 
-function partsBranch(){return ['BA','Manager','Admin','แอดมิน'].includes(userRole)?'all':userBranch;}
+let selectedPartsBranch='all';
+function canSelectPartsBranch(){return /(^|[^a-z])(ba|manager|admin)([^a-z]|$)/i.test(userRole)||String(userRole).includes('แอดมิน');}
+function partsBranch(){return canSelectPartsBranch()?selectedPartsBranch:userBranch;}
+function setupPartsBranchFilter(){
+ const group=document.getElementById('parts-branch-filter-group'),select=document.getElementById('parts-branch-filter');
+ if(group)group.hidden=!canSelectPartsBranch();
+ if(select){select.disabled=!canSelectPartsBranch();select.value=partsBranch();}
+}
+async function changePartsBranch(value){
+ const select=document.getElementById('parts-branch-filter');
+ if(!canSelectPartsBranch()||!['all','Navamin','Rangsit'].includes(value)||workspacePending){if(select)select.value=partsBranch();return;}
+ if(selectedPartsBranch===value)return;
+ selectedPartsBranch=value;workspaceGeneration++;activeFilters={};modalPartFilters={};partsPages.alert.page=1;
+ allReports=[];allPartOrders=[];loadedPartsJobs=new Set();indexParts();
+ if(typeof closeAlertModal==='function')closeAlertModal();
+ await renderSAAlerts();
+ const pagination=document.getElementById('parts-alert-pagination');if(pagination)pagination.replaceChildren();
+ await loadAllData();
+}
 async function ensurePageOrders(ids){
  const missing=ids.map(String).filter(id=>!loadedPartsJobs.has(id));if(!missing.length)return;
  const generation=workspaceGeneration,key=generation+':'+missing.sort().join(',');if(pageOrdersPending.has(key))return pageOrdersPending.get(key);
@@ -121,17 +140,17 @@ async function ensurePageOrders(ids){
 async function loadAllData(){
  if(workspacePending)return workspacePending;
  const status=document.getElementById('parts-load-status');if(status)status.textContent='กำลังโหลด…';
+ const branchSelect=document.getElementById('parts-branch-filter');if(branchSelect)branchSelect.disabled=true;
  workspacePending=(async()=>{
   try{
-   const manager=['BA','Manager','Admin','แอดมิน'].includes(userRole);
    const data=await partsRequest(API_BASE_URL+'/api/parts-workspace?branch='+encodeURIComponent(partsBranch()));
    if(!Array.isArray(data.jobs)||!Array.isArray(data.orders))throw Error('รูปแบบข้อมูลอะไหล่ไม่ถูกต้อง');
    allReports=data.jobs;allPartOrders=data.orders;workspaceGeneration++;loadedPartsJobs=new Set((data.loaded_job_ids||data.jobs.map(j=>j.id)).map(String));indexParts();await renderSAAlerts();
    if(document.getElementById('tab-master')?.classList.contains('active')){await ensureMaster(true);renderMasterTable();}
    if(status)status.textContent='อัปเดต '+new Date().toLocaleTimeString('en-GB',{timeZone:'Asia/Bangkok',hour:'2-digit',minute:'2-digit'});
    return true;
-  }catch(error){if(status)status.textContent='โหลดไม่สำเร็จ — แสดงข้อมูลครั้งก่อน';showToast(error.message,'error');return false;}
- })();try{return await workspacePending;}finally{workspacePending=null;}
+  }catch(error){if(status)status.textContent=allReports.length?'โหลดไม่สำเร็จ — แสดงข้อมูลครั้งก่อน':'โหลดไม่สำเร็จ กรุณากดรีเฟรชข้อมูล';showToast(error.message,'error');return false;}
+ })();try{return await workspacePending;}finally{workspacePending=null;if(branchSelect)branchSelect.disabled=!canSelectPartsBranch();}
 }
 function alertColumn(job,col){const parts=partsByJob.get(String(job.id))||[];return [job.car_plate,job.arrived_date||job.contact_date,job.car_model,job.vin_no,job.customer_name,job.qt_no||parts[0]?.qt_no,job.so_no||parts[0]?.so_no][col]||'';}
 function pagePartsRows(kind,rows){
