@@ -1,6 +1,6 @@
 const crypto=require('crypto');
 const cache=new Map();
-function branchKey(value){const name=String(value||'').trim().toLowerCase();if(/นวมินทร์|navamin|สำนักงานใหญ่/.test(name))return 'navamin';if(/รังสิต|rangsit/.test(name))return 'rangsit';return null;}
+function branchKey(value){const name=String(value||'').trim().toLowerCase();if(/นวมินทร์|navamin|nawamin|สำนักงานใหญ่/.test(name))return 'navamin';if(/รังสิต|rangsit/.test(name))return 'rangsit';return null;}
 function key(){const raw=process.env.LINE_CONFIG_ENCRYPTION_KEY||'';const value=/^[a-fA-F0-9]{64}$/.test(raw)?Buffer.from(raw,'hex'):Buffer.from(raw,'base64');if(value.length!==32)throw Object.assign(Error('กรุณาตั้ง LINE_CONFIG_ENCRYPTION_KEY บน Vercel ก่อนบันทึกค่าลับ'),{status:503});return value;}
 function encryptionReady(){try{key();return true;}catch{return false;}}
 function encrypt(value,purpose='line-config'){const iv=crypto.randomBytes(12),cipher=crypto.createCipheriv('aes-256-gcm',key(),iv);cipher.setAAD(Buffer.from(purpose));const data=Buffer.concat([cipher.update(value,'utf8'),cipher.final()]);return[iv,cipher.getAuthTag(),data].map(v=>v.toString('base64')).join('.');}

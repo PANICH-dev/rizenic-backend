@@ -26,7 +26,7 @@ router.post('/tracking/lookup',async(req,res)=>{
  res.json({visits:buildTracking(result.rows,employees),checkedAt:new Date().toISOString()});
  }catch(error){console.error('Tracking lookup failed:',error.code||'unexpected');res.status(500).json({error:'ขณะนี้ตรวจสอบข้อมูลไม่ได้ กรุณาลองใหม่อีกครั้ง'});}
 });async function publicVisits(rows){const ids=[...new Set(rows.flatMap(j=>[j.sa_owner_employee_id,...(j.sa_collaborator_employee_ids||[])]).filter(v=>v!=null).map(String))];const employees=ids.length?(await pool.query('SELECT employee_id::text AS employee_id,employee_name FROM public.rizenicemployeemaster WHERE employee_id::text=ANY($1::text[])',[ids])).rows:[];return buildTracking(rows,employees);}
-function branchKey(value){const name=String(value||'').trim().toLowerCase();if(/นวมินทร์|navamin|สำนักงานใหญ่/.test(name))return 'navamin';if(/รังสิต|rangsit/.test(name))return 'rangsit';return name;}
+function branchKey(value){const name=String(value||'').trim().toLowerCase();if(/นวมินทร์|navamin|nawamin|สำนักงานใหญ่/.test(name))return 'navamin';if(/รังสิต|rangsit/.test(name))return 'rangsit';return name;}
 router.post('/report/:id/tracking-links',async(req,res)=>{
  res.set('Cache-Control','no-store');try{
  if(!/^[1-9]\d*$/.test(req.params.id))return res.status(400).json({error:'เลขใบงานไม่ถูกต้อง'});

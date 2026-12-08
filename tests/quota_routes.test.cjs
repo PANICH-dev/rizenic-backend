@@ -1,6 +1,6 @@
 const test=require('node:test'),assert=require('node:assert/strict'),express=require('express');
 const {quotaPool}=require('./helpers/quota_pool.cjs');
-const day='2026-11-30',other='2026-12-01',branch='Navamin';
+const day='2026-11-30',other='2026-12-01',branch='Nawamin';
 const row={id:1,branch_name:branch,arrived_date:day,target_finish_date:day,delivery_date:day,main_part_qty:5,sub_part_qty:2};
 const pool=quotaPool([row,{...row,id:2,arrived_date:other,target_finish_date:other,delivery_date:other}],[{id:1,branch_name:branch,quota_type:'default',quota_arrived:1,quota_target:1,quota_delivery:1,quota_main_parts:5,quota_sub_parts:2}]);
 const dbPath=require.resolve('../config/db');require.cache[dbPath]={id:dbPath,filename:dbPath,loaded:true,exports:pool};

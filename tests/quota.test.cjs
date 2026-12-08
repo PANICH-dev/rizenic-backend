@@ -1,7 +1,7 @@
 const test=require('node:test'),assert=require('node:assert/strict');
 const {quotaPool}=require('./helpers/quota_pool.cjs');
 const {withBooking,increases,booking,limitValue}=require('../services/quota');
-const branch='Navamin',day='2026-11-30',other='2026-12-01';
+const branch='Nawamin',day='2026-11-30',other='2026-12-01';
 const quota={id:1,branch_name:branch,quota_type:'default',quota_arrived:1,quota_target:1,quota_delivery:1,quota_main_parts:10,quota_sub_parts:5};
 const original={id:1,branch_name:branch,arrived_date:day,target_finish_date:day,delivery_date:day,main_part_qty:10,sub_part_qty:5};
 test('Unchanged or reduced existing booking can save even when already over capacity',async()=>{

@@ -1,6 +1,7 @@
 <!DOCTYPE html>
 <html lang="th">
 <head>
+<script src="/branch_session.js?v=20261208.1"></script>
 <script src="/date_format.js?v=20261204.2"></script>
     <meta charset="UTF-8">
     <meta http-equiv="Cache-Control" content="no-cache, no-store, must-revalidate">
@@ -10,7 +11,7 @@
     <title>RIZENIC ERP - Admin Panel</title>
     <script src="https://cdn.tailwindcss.com"></script>
     <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.1/css/all.min.css">
-    
+
     <style type="text/tailwindcss">
         @import url('https://fonts.googleapis.com/css2?family=Kanit:wght@300;400;500;600;700&display=swap');
         body { font-family: 'Kanit', sans-serif; background-color: #f4f6f9; }
@@ -18,7 +19,7 @@
         .text-rizenic-green { color: #00320D; }
         .custom-scrollbar::-webkit-scrollbar { height: 6px; width: 6px; }
         .custom-scrollbar::-webkit-scrollbar-thumb { background-color: #cbd5e1; border-radius: 20px; }
-        
+
         .minimal-input { @apply w-full px-3 py-2 bg-white border border-slate-300 rounded-lg outline-none text-sm font-bold text-[#00320D] focus:border-amber-500 focus:ring-2 focus:ring-amber-500/20 shadow-sm transition-all; }
         .minimal-input:disabled { @apply bg-slate-100 text-slate-500 cursor-not-allowed; }
 
@@ -26,7 +27,7 @@
         .admin-panel.active { display: block; }
         @keyframes fadeIn { from { opacity: 0; transform: translateY(5px); } to { opacity: 1; transform: translateY(0); } }
         .label-text { @apply flex items-center gap-1 text-[12px] font-bold text-slate-500 mb-1.5 tracking-wide uppercase; }
-        
+
         .nav-btn { @apply w-full text-left px-4 py-3 rounded-xl font-bold text-sm text-slate-400 hover:bg-[#004a1f] hover:text-white transition-all mb-1.5 flex items-center gap-3; }
         .nav-btn.active { @apply bg-[#004a1f] text-white shadow-inner; }
 
@@ -52,16 +53,16 @@
             <button onclick="switchPanel('ctype-panel')" id="btn-ctype-panel" class="nav-btn"><i class="fa-solid fa-user-tag w-5 text-center"></i> ประเภทลูกค้า</button>
             <button onclick="switchPanel('customer-source-panel')" id="btn-customer-source-panel" class="nav-btn"><i class="fa-solid fa-bullhorn w-5 text-center"></i> แหล่งที่มาลูกค้า</button>
             <button onclick="switchPanel('body-parts-panel')" id="btn-body-parts-panel" class="nav-btn"><i class="fa-solid fa-car-side w-5 text-center"></i> ชิ้นส่วนซ่อมสี</button>
-            
+
             <div class="my-3 border-t border-green-800/50 mx-2"></div>
-            
+
             <button onclick="switchPanel('main-status-panel')" id="btn-main-status-panel" class="nav-btn text-amber-300 hover:text-amber-100"><i class="fa-solid fa-bars-progress w-5 text-center"></i> สถานะหลัก (Routing)</button>
             <button onclick="switchPanel('status-panel')" id="btn-status-panel" class="nav-btn text-purple-300 hover:text-purple-100"><i class="fa-solid fa-tags w-5 text-center"></i> สเตตัสอะไหล่ (PO)</button>
-            
+
             <div class="my-3 border-t border-green-800/50 mx-2"></div>
-            
+
             <button onclick="switchPanel('quota-panel')" id="btn-quota-panel" class="nav-btn"><i class="fa-solid fa-chart-pie w-5 text-center"></i> โควต้าสาขา & ชิ้นงาน</button>
-            
+
             <!-- 🌟 เมนูตั้งค่า Google Drive -->
             <button onclick="switchPanel('line-settings-panel');window.LineAdmin?.load()" id="btn-line-settings-panel" class="nav-btn text-green-300"><i class="fa-brands fa-line w-5 text-center"></i> ตั้งค่า LINE ลูกค้า</button>
             <button onclick="switchPanel('drive-panel')" id="btn-drive-panel" class="nav-btn text-blue-300 hover:text-blue-100"><i class="fa-brands fa-google-drive w-5 text-center"></i> ตั้งค่า Google Drive</button>
@@ -75,7 +76,7 @@
     <main class="flex-1 overflow-hidden flex flex-col bg-slate-100 relative">
         <div class="flex-1 overflow-y-auto custom-scrollbar p-6 md:p-8">
             <div class="max-w-[1400px] mx-auto bg-white rounded-3xl shadow-sm border border-slate-200 min-h-[85vh] flex flex-col">
-                
+
                 <!-- 👥 1. จัดการพนักงาน -->
                 <section id="line-settings-panel" class="admin-panel p-6"><div class="flex flex-wrap justify-between gap-3 items-center"><h2 class="text-xl font-bold text-green-900">ตั้งค่า LINE ลูกค้า · แยกสองสาขา</h2><button id="line-admin-reauth" type="button" class="px-4 py-2 border rounded-lg text-sm">ยืนยันตัวตนผู้ดูแล</button></div><p class="text-sm text-slate-500 mt-3">ใช้ Messaging API Channel ของ OA แต่ละสาขา ค่าที่บันทึกแล้วจะไม่ถูกแสดงกลับ และการบันทึกจะไม่ส่งข้อความหาลูกค้า</p><p id="line-admin-status" class="text-sm text-amber-800 my-4" role="status"></p><div id="line-admin-branches" class="grid grid-cols-1 xl:grid-cols-2 gap-6"></div></section>
 <section id="customer-source-panel" class="admin-panel p-6">
@@ -259,7 +260,7 @@
                 <!-- 🌟 9. ตั้งค่า Google Drive -->
                 <div id="drive-panel" class="admin-panel h-full flex flex-col p-6">
                     <div class="max-w-xl mx-auto w-full mt-6 space-y-6">
-                        
+
                         <!-- 🔑 บล็อกปุ่มเชื่อมต่อ Google OAuth (สิทธิ์แอป) -->
                         <div class="bg-emerald-50 p-6 rounded-2xl border border-emerald-200 shadow-sm flex flex-col md:flex-row items-center justify-between gap-4">
                             <div>
@@ -278,7 +279,7 @@
                             <h3 class="text-base font-black text-slate-800 mb-4 flex items-center gap-2">
                                 <i class="fa-brands fa-google-drive text-blue-500"></i> ขั้นตอนที่ 2: ตั้งค่าคลังรูปภาพหลัก (Google Drive)
                             </h3>
-                            
+
                             <div class="space-y-4">
                                 <div>
                                     <label class="block text-xs font-bold text-slate-600 mb-1">ชื่อเรียกโฟลเดอร์ (เช่น รูปงานซ่อม ปี 2026)</label>
@@ -343,7 +344,7 @@
                 </div>
                 <div><label class="label-text">Username *</label><input type="text" id="emp_user_input" class="minimal-input font-mono" placeholder="username"></div>
                 <div><label class="label-text">Password *</label><input type="password" id="emp_pass_input" class="minimal-input font-mono" placeholder="********"></div>
-                
+
                 <div class="md:col-span-3 mt-2">
                     <label class="label-text text-blue-700 border-b border-blue-200 pb-2 mb-3"><i class="fa-solid fa-key"></i> สิทธิ์อนุญาตเข้าถึงแผนก / หน้าจอ (Access Control)</label>
                     <div class="grid grid-cols-2 md:grid-cols-4 gap-4 bg-white p-4 rounded-xl border border-slate-200 shadow-sm">
@@ -507,7 +508,7 @@
             </div>
             <div class="p-6 bg-slate-50 grid grid-cols-1 md:grid-cols-5 gap-5">
                 <input type="hidden" id="edit_quota_id">
-                
+
                 <div class="md:col-span-2">
                     <label class="label-text">ประเภทเป้าหมาย *</label>
                     <select id="quota_type_input" class="minimal-input cursor-pointer" onchange="toggleQuotaDate()">
@@ -516,11 +517,14 @@
                     </select>
                 </div>
                 <div class="md:col-span-3"><label class="label-text">วันที่ (สำหรับวันพิเศษ)</label><input type="date" id="quota_date_input" class="minimal-input font-mono bg-slate-100" disabled></div>
-                
+
                 <div class="md:col-span-5">
                     <label class="label-text">สาขา (Branch) *</label>
-                    <input type="text" id="quota_branch_input" list="branch_list_quota" class="minimal-input" placeholder="พิมพ์หรือเลือกสาขา...">
-                    <datalist id="branch_list_quota"><option value="สำนักงานใหญ่"><option value="สาขารามอินทรา"><option value="สาขาบางนา"></datalist>
+                    <select id="quota_branch_input" class="minimal-input cursor-pointer" required>
+                        <option value="">-- เลือกสาขา --</option>
+                        <option value="Nawamin">นวมินทร์ (Nawamin)</option>
+                        <option value="Rangsit">รังสิต (Rangsit)</option>
+                    </select>
                 </div>
 
                 <div class="md:col-span-5 border-t border-slate-200 mt-2 pt-4"><label class="label-text text-blue-700 font-black"><i class="fa-solid fa-car"></i> โควต้าจำนวนคัน</label></div>
@@ -605,7 +609,7 @@
         async function deleteData(url, reloadFunction) { 
             if(confirm('🚨 ยืนยันการลบข้อมูลถาวร?')) { 
                 await fetch(API_BASE_URL + url, {method: 'DELETE'}); reloadFunction(); 
-            } 
+            }
         }
 
         async function loadAllData() { 
@@ -620,7 +624,7 @@
                 document.getElementById('emp_table_body').innerHTML = globalEmp.map(e => {
                     const pagesArr = (e.accessible_pages || '').split(',').filter(Boolean);
                     const pagesHTML = pagesArr.length > 0 ? pagesArr.map(p => `<span class="bg-blue-50 text-blue-700 px-2 py-0.5 rounded-md text-[10px] font-bold border border-blue-200 mr-1 mb-1 shadow-sm inline-block">${p}</span>`).join('') : '<span class="text-xs font-bold text-red-500 bg-red-50 px-2 py-0.5 rounded border border-red-200">ไม่มีสิทธิ์</span>';
-                    
+
                     return `<tr class="hover:bg-blue-50/30 transition-colors">
                         <td class="p-4 font-mono font-bold text-slate-500">${e.employee_code||'-'}</td>
                         <td class="p-4 font-black text-[#00320D]">${e.employee_name}</td>
@@ -654,7 +658,7 @@
             const pass = document.getElementById('emp_pass_input').value.trim();
             const role = document.getElementById('emp_role_input').value.trim();
             const branch = document.getElementById('emp_branch_input').value.trim();
-            
+
             if(!name || !user || !pass || !role || !branch) return alert('⚠️ กรุณากรอกข้อมูลสำคัญให้ครบ (*)');
 
             if (globalEmp.some(e => String(e.employee_id) !== String(id) && ((code && e.employee_code === code) || e.username === user))) {
@@ -663,8 +667,8 @@
 
             const selectedPages = Array.from(document.querySelectorAll('.page-chk:checked')).map(c => c.value).join(',');
             const payload = { employee_code: code, employee_name: name, employee_role: role, branch_name: branch, username: user, password: pass, accessible_pages: selectedPages };
-            
-            try { 
+
+            try {
                 await fetch(`${API_BASE_URL}${id ? '/api/employees/'+id : '/api/employees'}`, { method: id ? 'PUT' : 'POST', headers: {'Content-Type': 'application/json'}, body: JSON.stringify(payload) }); 
                 resetEmpForm(); loadEmp(); closeModal('empModal');
             } catch(e) { alert('❌ เซฟข้อมูลไม่ได้'); }
@@ -782,7 +786,7 @@
                 return alert('❌ ชื่อชิ้นส่วนนี้มีอยู่ในระบบแล้ว!');
             }
 
-            try { 
+            try {
                 await fetch(`${API_BASE_URL}${id ? '/api/body-parts/'+id : '/api/body-parts'}`, { method: id ? 'PUT' : 'POST', headers: {'Content-Type': 'application/json'}, body: JSON.stringify({ category: cat, part_name: name }) }); 
                 resetBodyPartForm(); loadBodyParts(); closeModal('bodyPartsModal');
             } catch(e) { alert('❌ เกิดข้อผิดพลาด'); } 
@@ -821,7 +825,7 @@
             const dept = document.getElementById('main_status_dept_input').value; 
             const route = document.getElementById('main_status_route_input').value; 
             const isDisabled = document.getElementById('main_status_code_input').disabled;
-            
+
             if(!code || !name) return alert('⚠️ กรอกข้อมูลให้ครบถ้วน'); 
 
             if (!isDisabled && globalMainStatus.some(s => s.status_code === code || s.status_name === name)) {
@@ -831,7 +835,7 @@
                 return alert('❌ ชื่อสถานะนี้มีซ้ำกับรหัสอื่นในระบบแล้ว!');
             }
 
-            try { 
+            try {
                 const res = await fetch(`${API_BASE_URL}/api/statuses`, { method: 'POST', headers: {'Content-Type': 'application/json'}, body: JSON.stringify({ status_code: code, status_name: name, department: dept, route_page: route }) }); 
                 if (!res.ok) { const err = await res.json(); alert('❌ ระบบขัดข้อง: ' + err.error); return; } 
                 resetMainStatusForm(); loadMainStatus(); closeModal('mainStatusModal');
@@ -888,12 +892,18 @@
             } catch(e){}
         }
 
+        function quotaBranchName(branch) {
+            const key=String(branch||'').trim().toLowerCase();
+            if(['navamin','nawamin','นวมินทร์','สาขานวมินทร์','สำนักงานใหญ่'].includes(key))return 'Nawamin';
+            if(['rangsit','รังสิต','สาขารังสิต'].includes(key))return 'Rangsit';
+            return '';
+        }
         function editQuota(id, type, date, branch, arr, tgt, del, main_parts, sub_parts) { 
             document.getElementById('edit_quota_id').value = id; 
             document.getElementById('quota_type_input').value = type; 
             toggleQuotaDate(); 
             if(type==='special') document.getElementById('quota_date_input').value = date; 
-            document.getElementById('quota_branch_input').value = branch; 
+            document.getElementById('quota_branch_input').value = quotaBranchName(branch);
             document.getElementById('quota_arrived_input').value = arr; 
             document.getElementById('quota_target_input').value = tgt; 
             document.getElementById('quota_delivery_input').value = del; 
@@ -920,12 +930,12 @@
             const date = document.getElementById('quota_date_input').value;
             const branch = document.getElementById('quota_branch_input').value.trim();
 
-            if (!branch) return alert('⚠️ กรุณาระบุสาขา');
+            if (!['Nawamin','Rangsit'].includes(branch)) return alert('⚠️ กรุณาเลือกสาขาจากรายการ');
             if (type === 'special' && !date) return alert('⚠️ กรุณาระบุวันที่สำหรับโควตาวันพิเศษ');
 
             const isDup = globalQuota.some(q => {
                 if (id && String(q.id) === String(id)) return false;
-                if (q.branch_name === branch && q.quota_type === type) {
+                if (quotaBranchName(q.branch_name) === branch && q.quota_type === type) {
                     if (type === 'default') return true;
                     if (type === 'special') {
                         const qDate = q.quota_date ? q.quota_date.split('T')[0] : '';
@@ -951,30 +961,32 @@
             };
 
             try {
-                await fetch(`${API_BASE_URL}${id ? '/api/quotas/'+id : '/api/quotas'}`, { 
+                const response=await fetch(`${API_BASE_URL}${id ? '/api/quotas/'+id : '/api/quotas'}`, {
                     method: id ? 'PUT' : 'POST', 
                     headers: {'Content-Type': 'application/json'}, 
                     body: JSON.stringify(payload) 
-                }); 
-                
+                });
+
+                const result=await response.json();
+                if(!response.ok)throw Error(result.error||'บันทึกโควต้าไม่สำเร็จ');
                 resetQuotaForm(); 
-                loadQuota(); 
+                await loadQuota();
                 closeModal('quotaModal');
             } catch(e) {
-                alert('❌ เกิดข้อผิดพลาดในการบันทึกข้อมูล');
+                alert('❌ '+(e.message||'เกิดข้อผิดพลาดในการบันทึกข้อมูล'));
             }
         }
-        
+
         // ================= 9. จัดการตั้งค่า Google Drive =================
-        
+
      function connectGoogleDrive() {
     const clientId = "179096508250-ol9n1jfdnmj8a6lkq41e1au8imh3umfn.apps.googleusercontent.com";
     // 🌟 เติม /api เข้าไปให้ตรงกับ Route Backend
     const redirectUri = encodeURIComponent(`${API_BASE_URL}/api/admin/drive-callback`);
     const scope = encodeURIComponent("https://www.googleapis.com/auth/drive.file");
-    
+
     const authUrl = `https://accounts.google.com/o/oauth2/v2/auth?response_type=code&client_id=${clientId}&redirect_uri=${redirectUri}&scope=${scope}&access_type=offline&prompt=consent`;
-    
+
     window.location.href = authUrl;
 }
 
@@ -983,7 +995,7 @@
                 const res = await fetch(`${API_BASE_URL}/api/admin/drive-config/active`);
                 const configs = await res.json();
                 const displayArea = document.getElementById('active_drive_display');
-                
+
                 const activeConfig = configs.find(c => c.is_active);
 
                 if (activeConfig) {
@@ -1020,7 +1032,7 @@
                     body: JSON.stringify({ folder_name: folderName, drive_url: driveUrl })
                 });
                 const data = await res.json();
-                
+
                 if (data.success) {
                     alert('✅ ' + data.message);
                     document.getElementById('admin_folder_name').value = '';

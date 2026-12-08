@@ -71,7 +71,7 @@ router.post('/report/:id/checkin/:type/cancel',async(req,res)=>{
 
 router.get('/sa-performance',async(req,res)=>{
  const date=req.query.date||bangkokDay(),branch=req.query.branch;
- if(!validDay(date)||!['Navamin','Rangsit'].includes(branch))return res.status(400).json({error:'วันที่หรือสาขาไม่ถูกต้อง'});
+ if(!validDay(date)||!['Nawamin','Navamin','Rangsit'].includes(branch))return res.status(400).json({error:'วันที่หรือสาขาไม่ถูกต้อง'});
  try{res.json(await getSAReport(pool,date,branch));}catch(error){failure(res,error);}
 });
 module.exports=router;

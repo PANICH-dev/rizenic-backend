@@ -1,7 +1,7 @@
 const test=require('node:test'),assert=require('node:assert/strict');
 const {ensureInsuranceSubmission,required}=require('../services/insurance_submission');
-const employee={employee_name:'Tester',branch_name:'Navamin',employee_role:'SA'},now=new Date('2026-12-04T06:00:00Z');
-function mock(extra={}){const row={id:1,sa_owner:'Game',branch_name:'Navamin',...extra},calls=[];return{calls,async query(sql,args){calls.push({sql,args});return{rows:sql.startsWith('SELECT')?[row]:[]};}};}
+const employee={employee_name:'Tester',branch_name:'Nawamin',employee_role:'SA'},now=new Date('2026-12-04T06:00:00Z');
+function mock(extra={}){const row={id:1,sa_owner:'Game',branch_name:'Nawamin',...extra},calls=[];return{calls,async query(sql,args){calls.push({sql,args});return{rows:sql.startsWith('SELECT')?[row]:[]};}};}
 test('Only waiting-insurer status requires a submission event',async()=>{for(const s of ['03.รอประกันอนุมัติ','3.รอประกันอนุมัติ'])assert(required(s));for(const s of ['02.รอเสนอประกัน','13.วางบิลประกัน',null]){const c=mock();await ensureInsuranceSubmission(c,1,s);assert.equal(c.calls.length,0);}});
 test('Missing event requires an actual date and verified employee',async()=>{for(const [submission,actor] of [[undefined,employee],[{date:'2026-12-03'},null],[{date:'2026-12-05'},employee],[{date:'2026-02-30'},employee],[{date:''},employee]]){const c=mock();await assert.rejects(ensureInsuranceSubmission(c,1,'03.wait',submission,actor,now));assert(!c.calls.some(q=>q.sql.startsWith('UPDATE')));}});
 test('Existing submission is preserved without another date or check-in',async()=>{const c=mock({insurance_checkin_at:'2026-11-01T00:00:00Z'});await ensureInsuranceSubmission(c,1,'03.wait',{date:'2026-12-04'},employee,now);assert.equal(c.calls.length,1);assert.match(c.calls[0].sql,/FOR UPDATE/);});

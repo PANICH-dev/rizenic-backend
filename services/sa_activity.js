@@ -23,6 +23,7 @@ const cancelled=job=>/^18\s*\./.test(String(job.job_status||'').trim());
 const groupVehicleVisits=Visits.group;
 function personHasData(p){return (p.overdue_arrival||0)>0||(p.overdue_delivery||0)>0||(p.in_hand||0)>0||p.insurance.today>0||['received','arrival','delivery'].some(k=>p[k].today>0||p[k].month>0)||p.overdue>0;}
 function buildVehicleReport(jobs,date,branch){
+ if(branch==='Navamin')branch='Nawamin';
  const monthStart=date.slice(0,7)+'-01',people=new Map(),pending=[];
  const person=name=>{name=String(name||'').trim()||'ไม่ระบุ SA';if(!people.has(name))people.set(name,{sa:name,...Object.fromEntries(METRICS.map(key=>[key,{today:0,month:0}])),pending:0,in_hand:0,on_time:0,late:0,unknown_target:0,overdue:0,overdue_arrival:0,overdue_delivery:0,work_statuses:[],approval_waiting:{within_three_days:0,over_three_days:0,missing_checkin:0},parts_waiting:{waiting:0,complete:0,no_order:0},sources:[]});return people.get(name);};
  function add(name,kind,day){if(!day||day<monthStart||day>date)return null;const p=person(name);p[kind].month++;if(day===date)p[kind].today++;return p;}
@@ -91,7 +92,7 @@ function buildVehicleReport(jobs,date,branch){
  return {...report,message:formatSAReport(report)};
 }
 function formatSAReport(report){
- return report.branch==='Navamin'?formatNavaminReport(report):formatRangsitReport(report);
+ return report.branch==='Nawamin'?formatNawaminReport(report):formatRangsitReport(report);
 }
 function approvalWaitLines(p){
  const counts=p.approval_waiting||{};
@@ -99,7 +100,7 @@ function approvalWaitLines(p){
   .filter(([key])=>counts[key]>0).map(([key,label])=>'  '+label+': '+counts[key]+' คัน');
 }
 function partsWaitLines(p){return [['waiting','รออะไหล่'],['complete','อะไหล่ครบแล้ว'],['no_order','ยังไม่มีรายการสั่ง']].filter(([key])=>p.parts_waiting?.[key]>0).map(([key,label])=>'  '+label+': '+p.parts_waiting[key]+' คัน');}
-function formatNavaminReport(report){
+function formatNawaminReport(report){
  const instant=new Date(report.date+'T00:00:00+07:00');
  const thaiDate=Dates.date(report.date);
  const month=new Intl.DateTimeFormat('th-TH',{month:'short',timeZone:'Asia/Bangkok'}).format(instant);
@@ -130,7 +131,7 @@ function formatRangsitReport(report){
  const instant=new Date(report.date+'T00:00:00+07:00');
  const thaiDate=Dates.date(report.date);
  const month=new Intl.DateTimeFormat('th-TH',{month:'short',timeZone:'Asia/Bangkok'}).format(instant);
- const lines=['📊 ผลงาน SA — '+(report.branch==='Navamin'?'นวมินทร์':'รังสิต'),'ประจำวันที่ '+thaiDate,'เดือนนี้: '+Dates.date(report.month_start)+'–'+Dates.date(report.date),'งานค้าง = ยอดปัจจุบัน • หน่วย: คัน',''];
+ const lines=['📊 ผลงาน SA — '+(report.branch==='Nawamin'?'นวมินทร์':'รังสิต'),'ประจำวันที่ '+thaiDate,'เดือนนี้: '+Dates.date(report.month_start)+'–'+Dates.date(report.date),'งานค้าง = ยอดปัจจุบัน • หน่วย: คัน',''];
  const period=(label,value)=>label+': วันนี้ '+value.today+' | เดือนนี้ '+value.month+' คัน';
  // Bound list rows for a narrow LINE bubble; keep each label/count pair together.
  const listRows=items=>{
@@ -171,12 +172,12 @@ function formatRangsitReport(report){
 // Narrow server-side projection: no photos, checklist JSON or customer contact details.
 const REPORT_SQL=`WITH jobs AS (
  SELECT id,sa_owner,car_plate,vin_no,service_visit_no,claim_no,customer_source,contact_date::date::text AS contact_date,arrived_date::date::text AS arrived_date,insurance_checkin_at,insurance_checkin_recorded_at,insurance_checkin_sa,repair_finish_date::date::text AS repair_finish_date,target_finish_date::date::text AS target_finish_date,delivery_date::date::text AS delivery_date,job_status,is_parked,arrival_checkin_at,delivery_checkin_at,branch_name
- FROM rizenicreport WHERE CASE WHEN branch_name ~* '(รังสิต|rangsit|คลองหลวง)' THEN 'Rangsit' WHEN branch_name ~* '(นวมินทร์|navamin|nawamin)' THEN 'Navamin' ELSE branch_name END=$2
+ FROM rizenicreport WHERE CASE WHEN branch_name ~* '(รังสิต|rangsit|คลองหลวง)' THEN 'Rangsit' WHEN branch_name ~* '(นวมินทร์|navamin|nawamin)' THEN 'Nawamin' ELSE branch_name END=$2
 ), order_totals AS (
  SELECT ${LINK_ID} AS job_id,COUNT(*) FILTER(WHERE ${ACTIVE_ORDER})::int AS parts_order_count,
  COUNT(*) FILTER(WHERE ${ACTIVE_ORDER} AND NOT (${COMPLETE_ORDER}))::int AS parts_pending_count
  FROM rizenic_part_orders p JOIN jobs j ON j.id::text=${LINK_ID} GROUP BY ${LINK_ID}
 ) SELECT jobs.*,COALESCE(o.parts_order_count,0) AS parts_order_count,COALESCE(o.parts_pending_count,0) AS parts_pending_count
  FROM jobs LEFT JOIN order_totals o ON o.job_id=jobs.id::text WHERE $1::date IS NOT NULL`;
-async function getSAReport(pool,date,branch){const result=await pool.query(REPORT_SQL,[date,branch]);return buildVehicleReport(result.rows,date,branch);}
+async function getSAReport(pool,date,branch){if(branch==='Navamin')branch='Nawamin';const result=await pool.query(REPORT_SQL,[date,branch]);return buildVehicleReport(result.rows,date,branch);}
 module.exports={validDay,bangkokDay,buildVehicleReport,groupVehicleVisits,formatSAReport,getSAReport,REPORT_SQL,DELIVERED,ARRIVED};

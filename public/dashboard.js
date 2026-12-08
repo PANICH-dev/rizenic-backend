@@ -46,7 +46,7 @@ function isSameBranch(jobBranch, selectedBranch) {
     const jb = String(jobBranch).trim().toLowerCase();
     const sb = String(selectedBranch).trim().toLowerCase();
     if (jb === sb) return true;
-    if ((sb.includes('navamin') || sb.includes('นวมินทร์')) && (jb.includes('navamin') || jb.includes('นวมินทร์'))) return true;
+    if ((sb.match(/navamin|nawamin/) || sb.includes('นวมินทร์')) && (jb.match(/navamin|nawamin/) || jb.includes('นวมินทร์'))) return true;
     if ((sb.includes('rangsit') || sb.includes('รังสิต')) && (jb.includes('rangsit') || jb.includes('รังสิต'))) return true;
     return false;
 }
@@ -401,7 +401,7 @@ async function sendReportToLine(branchName) {
 
         // 📝 1. สร้างหัวรายงานให้เป๊ะตามแบบที่ให้มา
         let msg = `📋 RIZENIC Report\n`;
-        msg += `🏢 สาขา: สาขา${branchName === 'Navamin' ? 'นวมินทร์' : 'รังสิต'}\n`;
+        msg += `🏢 สาขา: สาขา${branchName === 'Nawamin' ? 'นวมินทร์' : 'รังสิต'}\n`;
         msg += `📅 ช่วงเวลา: ${start} ถึง ${end}\n\n`;
 
         // 📝 2. ดึงข้อมูล 3 หมวดหมู่หลัก (กรองโชว์เฉพาะรายการที่ > 0)
@@ -450,7 +450,7 @@ async function sendReportToLine(branchName) {
         });
 
         if(res.ok) {
-            alert(`✅ ส่งรายงานสาขา ${branchName === 'Navamin' ? 'นวมินทร์' : 'รังสิต'} เข้ากลุ่ม LINE สำเร็จแล้ว!`);
+            alert(`✅ ส่งรายงานสาขา ${branchName === 'Nawamin' ? 'นวมินทร์' : 'รังสิต'} เข้ากลุ่ม LINE สำเร็จแล้ว!`);
         } else {
             const err = await res.json();
             alert(`❌ ไม่สามารถส่ง LINE ได้ (API Error): ${err.error || 'Unknown Error'}`);

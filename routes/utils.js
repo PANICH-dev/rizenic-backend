@@ -79,7 +79,7 @@ router.post('/send-line-notify', async (req, res) => {
     const messages=[message];
     if(req.body.include_sa_report===true){
       const date=req.body.report_date||bangkokDay();
-      if(!validDay(date)||!['Navamin','Rangsit'].includes(branch))return res.status(400).json({error:'วันที่หรือสาขารายงาน SA ไม่ถูกต้อง'});
+      if(!validDay(date)||!['Nawamin','Navamin','Rangsit'].includes(branch))return res.status(400).json({error:'วันที่หรือสาขารายงาน SA ไม่ถูกต้อง'});
       const report=await getSAReport(pool,date,branch);messages.push(report.message);
     }
     if(messages.some(text=>text.length>5000))return res.status(400).json({error:'ข้อความยาวเกิน 5,000 ตัวอักษร กรุณาลดช่วงรายงาน'});
@@ -88,7 +88,7 @@ router.post('/send-line-notify', async (req, res) => {
     if (branch === 'Rangsit' || branch === 'สาขารังสิต') {
         targetToken = "uWGDH1BPHvILvBn7Hyeimv20W8ITfbUpGV2jfy1ujMUjvFxceSEtpM50S9vAcJmy05ybn6g/wHspfuTbfUuAI5UCB2RkifntfIeOT9EOo09FfQel63guAJgMs8zhAbbP0dq8fMENKirsWXoFzYMaXgdB04t89/1O/w1cDnyilFU=";
         targetGroup = "C762221d8214dd72b5469f74879c19bec";
-    } else if (branch === 'Navamin' || branch === 'สาขานวมินทร์') {
+    } else if (branch === 'Nawamin' || branch === 'Navamin' || branch === 'สาขานวมินทร์') {
         targetToken = "5+CtgK2jCINRJW0Ddz/18TrLbE1hq68iVdOyZTvgwYeQWA2okMHoFfPYUK4MlKMf1Y+JqSn4Bodqk7i0DThvO+DTOmwzsyiNxwGqTctqo/QJBlbdYsb97BF981TiVnNO6ufvV6767mS0qkzJWGKgegdB04t89/1O/w1cDnyilFU=";
         targetGroup = "C61a43306f4630b569fe423165db923f8";
     } else { return res.status(400).json({ error: `ไม่พบสาขา: ${branch}` }); }

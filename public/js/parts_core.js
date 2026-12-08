@@ -122,7 +122,7 @@ function setupPartsBranchFilter(){
 }
 async function changePartsBranch(value){
  const select=document.getElementById('parts-branch-filter');
- if(!canSelectPartsBranch()||!['all','Navamin','Rangsit'].includes(value)||workspacePending){if(select)select.value=partsBranch();return;}
+ if(!canSelectPartsBranch()||!['all','Nawamin','Rangsit'].includes(value)||workspacePending){if(select)select.value=partsBranch();return;}
  if(selectedPartsBranch===value)return;
  selectedPartsBranch=value;workspaceGeneration++;activeFilters={};modalPartFilters={};partsPages.alert.page=1;
  allReports=[];allPartOrders=[];loadedPartsJobs=new Set();indexParts();

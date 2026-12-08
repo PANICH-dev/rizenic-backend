@@ -22,7 +22,7 @@ const pool={async query(sql,params=[]){
  if(sql.startsWith('SELECT id,name'))return{rows:sources.map(x=>({...x}))};
  if(sql.startsWith('INSERT INTO customer_sources')){if(sources.some(x=>x.name===params[0]))throw Object.assign(Error('duplicate'),{code:'23505'});const row={id:sources.length+1,name:params[0],is_active:true};sources.push(row);return{rows:[row]};}
  if(sql.startsWith('UPDATE customer_sources')){const row=sources.find(x=>String(x.id)===params[2]);if(!row)return{rows:[]};Object.assign(row,{name:params[0],is_active:params[1]});return{rows:[row]};}
- if(sql.startsWith('WITH jobs')){assert.deepEqual(params,['2026-11-25','Navamin']);return{rows:[{id:1,sa_owner:'SA เอ',insurance_checkin_sa:'SA เอ',insurance_checkin_at:'2026-11-25T00:00:00+07:00'}]};}
+ if(sql.startsWith('WITH jobs')){assert.deepEqual(params,['2026-11-25','Nawamin']);return{rows:[{id:1,sa_owner:'SA เอ',insurance_checkin_sa:'SA เอ',insurance_checkin_at:'2026-11-25T00:00:00+07:00'}]};}
  throw Error('Unexpected query: '+sql.slice(0,60));
 }};
 require.cache[dbPath]={id:dbPath,filename:dbPath,loaded:true,exports:pool};
@@ -52,9 +52,9 @@ test('Sources can be created, duplicate rejected, renamed/deactivated without de
  const response=await fetch(base+'/customer-sources');assert.equal((await response.json()).length,2);
 });
 test('Report uses vehicle data, source counts and hides empty staff',async()=>{
- const report=buildVehicleReport([{id:1,sa_owner:'เอ',car_plate:'A',contact_date:'2026-11-25',customer_source:'ออนไลน์',repair_finish_date:'2026-11-25',target_finish_date:'2026-11-25'},{id:2,sa_owner:'เอ',car_plate:'B',contact_date:'2026-11-01',customer_source:'หน้าร้าน'},{id:3,sa_owner:'ไม่มีผลงาน'}],'2026-11-25','Navamin');
+ const report=buildVehicleReport([{id:1,sa_owner:'เอ',car_plate:'A',contact_date:'2026-11-25',customer_source:'ออนไลน์',repair_finish_date:'2026-11-25',target_finish_date:'2026-11-25'},{id:2,sa_owner:'เอ',car_plate:'B',contact_date:'2026-11-01',customer_source:'หน้าร้าน'},{id:3,sa_owner:'ไม่มีผลงาน'}],'2026-11-25','Nawamin');
  assert.deepEqual(report.people.find(x=>x.sa==='เอ').received,{today:1,month:2});assert.equal(report.people.find(x=>x.sa==='เอ').on_time,1);assert(!report.people.some(x=>x.sa==='ไม่มีผลงาน'));assert(formatSAReport(report).includes('ที่มาเดือนนี้: หน้าร้าน 1 • ออนไลน์ 1'));
- const response=await fetch(base+'/sa-performance?date=2026-11-25&branch=Navamin');assert.equal(response.status,200);assert((await response.json()).message.includes('นำเสนอประกันวันนี้: 1 คัน'));
+ const response=await fetch(base+'/sa-performance?date=2026-11-25&branch=Nawamin');assert.equal(response.status,200);assert((await response.json()).message.includes('นำเสนอประกันวันนี้: 1 คัน'));
  assert.equal((await fetch(base+'/sa-performance?date=bad&branch=all')).status,400);
 });
 test('Missing migration returns actionable error without exposing database details',async()=>{schemaFailure=true;const response=await fetch(base+'/customer-sources');assert.equal(response.status,500);assert((await response.json()).error.includes('20261125_sa_activity.sql'));schemaFailure=false;});
