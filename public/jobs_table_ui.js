@@ -471,7 +471,7 @@ function renderTable(data) {
                     cellData = `<select onclick="event.stopPropagation()" onchange="fastUpdateJob('${job.id}', 'job_status', this.value)" class="inline-edit-select text-blue-700 font-bold">${sOpts}</select>`; break;
                 
                 case 'calculated_station': 
-                    const stationOptionsHtml = stationLevels.map(st => `<option value="${st}" ${job.calculated_station === st ? 'selected' : ''}>${st}</option>`).join('');
+                    const stationOptionsHtml = [['งานซ่อมหลัก', stationLevels.filter((_, index) => index < 8 || index === 12)], ['งานเพิ่มเติม / พักซ่อม', stationLevels.slice(8, 12)]].map(([label, levels]) => `<optgroup label="${label}">${levels.map(st => `<option value="${st}" ${job.calculated_station === st ? 'selected' : ''}>${st}</option>`).join('')}</optgroup>`).join('');
                     cellData = `<select onclick="event.stopPropagation()" onchange="fastUpdateStationDropdown('${job.id}', this.value)" class="inline-edit-select text-amber-700 font-bold bg-amber-50">${stationOptionsHtml}</select>`; 
                     break;
                     

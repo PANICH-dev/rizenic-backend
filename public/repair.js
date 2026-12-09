@@ -553,20 +553,18 @@ async function fastUpdateStationDropdown(id, selectedLevel) {
     const job = originalRepairJobs.find(j => String(j.id) === String(id));
     if (!job) return;
     const selectedIdx = stationLevels.indexOf(selectedLevel);
+    if (selectedIdx < 0) return;
+    // Additional work is independent: never infer it from a later main station.
+    // Send a partial patch so existing additional-work records remain untouched.
+    const additionalKeys = ['station_mag', 'station_kraj', 'station_film', 'station_pak'];
+    const mainKeys = ['station_kho', 'station_pou', 'station_puan', 'station_pon', 'station_prak', 'station_kat', 'station_qc'];
+    const payload = selectedIdx >= 8 && selectedIdx <= 11
+        ? { [additionalKeys[selectedIdx - 8]]: true, station_ready: false }
+        : Object.fromEntries([
+            ...mainKeys.map((key, index) => [key, selectedIdx >= index + 1]),
+            ['station_ready', selectedIdx === 12]
+        ]);
     
-    const payload = {
-        ...job, 
-        station_kho: selectedIdx >= 1, station_pou: selectedIdx >= 2, station_puan: selectedIdx >= 3,
-        station_pon: selectedIdx >= 4, station_prak: selectedIdx >= 5, station_kat: selectedIdx >= 6,
-        station_qc: selectedIdx >= 7, station_mag: selectedIdx >= 8, station_kraj: selectedIdx >= 9,
-        station_film: selectedIdx >= 10, station_pak: selectedIdx >= 11, station_ready: selectedIdx >= 12,
-        target_finish_date: job.target_finish_date || null, repair_finish_date: job.repair_finish_date || null,
-        delivery_date: job.delivery_date || null, job_status: job.job_status,
-        department_routing: job.department_routing, repair_notes: job.repair_notes
-    };
-    
-    delete payload.calculated_station; 
-
     try {
         const res = await fetch(`${API_BASE_URL}/api/report/${id}/station`, {
             method: 'PUT', headers: {'Content-Type': 'application/json'}, body: JSON.stringify(payload)
@@ -664,7 +662,10 @@ function renderRepairListTable(data) {
                     cellData = `<div class="text-center font-black text-lg text-amber-600 py-2">${sQty}</div>`; 
                     break;
                 case 'calculated_station': 
-                    const stationOptionsHtml = stationLevels.map(st => `<option value="${st}" ${j.calculated_station === st ? 'selected' : ''}>${st}</option>`).join('');
+                    const stationOptionsHtml = [
+                        ['งานซ่อมหลัก', stationLevels.filter((_, index) => index < 8 || index === 12)],
+                        ['งานเพิ่มเติม / พักซ่อม', stationLevels.slice(8, 12)]
+                    ].map(([label, levels]) => `<optgroup label="${label}">${levels.map(st => `<option value="${st}" ${j.calculated_station === st ? 'selected' : ''}>${st}</option>`).join('')}</optgroup>`).join('');
                     cellData = `<div class="px-2 py-1.5"><select onchange="fastUpdateStationDropdown('${j.id}', this.value)" class="inline-edit-select text-amber-700 font-bold bg-amber-50 hover:bg-amber-100 border-amber-300 text-sm">${stationOptionsHtml}</select></div>`; 
                     break;
                 case 'job_status': 
@@ -1143,14 +1144,24 @@ let subPartsList = [];
 
 function renderTimelineModal() {
     const container = document.getElementById('timeline_station_container');
-    container.innerHTML = stationsTimeline.map((st, i) => `
-        <label class="timeline-step group">
-            <input type="checkbox" id="${st.id}">
-            <div class="timeline-content group-hover:border-amber-400">
-                <span>${st.code}.</span> <span>${st.name}</span>
-            </div>
-        </label>
-        ${i < stationsTimeline.length - 1 ? '<i class="fa-solid fa-angle-right timeline-arrow"></i>' : ''}
+    if (!container) return;
+    const groups = [
+        ['งานซ่อมหลัก', stationsTimeline.filter(st => !['08', '09', '10', '11'].includes(st.code))],
+        ['งานเพิ่มเติม / พักซ่อม (เลือกเฉพาะที่มีงานจริง)', stationsTimeline.filter(st => ['08', '09', '10', '11'].includes(st.code))]
+    ];
+    container.innerHTML = groups.map(([title, stations], groupIndex) => `
+        <section class="w-full min-w-0">
+            <h4 class="text-xs font-bold text-slate-600 mb-2">${title}</h4>
+            <div class="timeline-wrapper">${stations.map((st, index) => `
+                <label class="timeline-step group">
+                    <input type="checkbox" id="${st.id}">
+                    <div class="timeline-content group-hover:border-amber-400">
+                        <span>${st.code}.</span> <span>${st.name}</span>
+                    </div>
+                </label>
+                ${groupIndex === 0 && index < stations.length - 1 ? '<i class="fa-solid fa-angle-right timeline-arrow"></i>' : ''}
+            `).join('')}</div>
+        </section>
     `).join('');
 }
 

@@ -322,13 +322,17 @@ async function fastUpdateStationDropdown(id, selectedLevel) {
     const job = allJobsData.find(j => String(j.id) === String(id));
     if (!job) return;
     const selectedIdx = stationLevels.indexOf(selectedLevel);
-
-    const payload = {
-        station_kho: selectedIdx >= 1, station_pou: selectedIdx >= 2, station_puan: selectedIdx >= 3,
-        station_pon: selectedIdx >= 4, station_prak: selectedIdx >= 5, station_kat: selectedIdx >= 6,
-        station_qc: selectedIdx >= 7, station_mag: selectedIdx >= 8, station_kraj: selectedIdx >= 9,
-        station_film: selectedIdx >= 10, station_pak: selectedIdx >= 11, station_ready: selectedIdx >= 12
-    };
+    if (selectedIdx < 0) return;
+    // Additional work is independent: never infer it from a later main station.
+    // Send a partial patch so existing additional-work records remain untouched.
+    const additionalKeys = ['station_mag', 'station_kraj', 'station_film', 'station_pak'];
+    const mainKeys = ['station_kho', 'station_pou', 'station_puan', 'station_pon', 'station_prak', 'station_kat', 'station_qc'];
+    const payload = selectedIdx >= 8 && selectedIdx <= 11
+        ? { [additionalKeys[selectedIdx - 8]]: true, station_ready: false }
+        : Object.fromEntries([
+            ...mainKeys.map((key, index) => [key, selectedIdx >= index + 1]),
+            ['station_ready', selectedIdx === 12]
+        ]);
 
     try {
         const res = await fetch(`${API_BASE_URL}/api/report/${id}/station`, {
