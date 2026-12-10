@@ -400,6 +400,7 @@ function updateKPIs() {
     document.getElementById('kpi_repairing').innerText = kpiData.repairing.length;
     document.getElementById('kpi_done').innerText = kpiData.done.length;
     document.getElementById('kpi_delay').innerText = kpiData.delayed.length;
+    if (typeof RepairSummary !== 'undefined') RepairSummary.invalidate();
 }
 
 function runTableFilters() {

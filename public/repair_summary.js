@@ -1,152 +1,158 @@
-// ==========================================
-// 📊 โมดูลสรุปสถานี (Tab 2: Donut Chart & Breakdown)
-// ==========================================
-
-function renderPieChartAndList() {
-    // 🌟 1. แสดง Loader ทันทีก่อนเริ่มประมวลผล เพื่อไม่ให้หน้าจอค้าง
-    const breakdownDiv = document.getElementById('station_breakdown_list');
-    if (breakdownDiv) {
-        breakdownDiv.innerHTML = '<div class="text-center py-10 text-slate-400 text-sm"><i class="fa-solid fa-circle-notch fa-spin text-amber-500 text-2xl mb-2 block"></i> กำลังสรุปข้อมูลสถานี...</div>';
-    }
-
-    // 🌟 2. โยนการคำนวณที่หนักไปไว้ใน setTimeout
-    setTimeout(() => {
-        const counters = { "ส่งจ๊อบ":0, "เคาะ":0, "โป๊ว":0, "เตรียมพื้น":0, "พ่นสี":0, "ประกอบ":0, "ขัดสี":0, "QC":0, "แม็ก":0, "กระจก":0, "ฟิล์ม":0, "พักซ่อม":0, "รอส่งมอบ":0 };
-        const stationJobs = {}; 
-        Object.keys(counters).forEach(k => stationJobs[k] = []); 
-
-        originalRepairJobs.forEach(j => {
-            if (selectedBranchFilter !== 'ALL' && j.branch_name !== selectedBranchFilter) return;
-
-            const st = j.job_status || '';
-            if(st.includes('ยกเลิก')) return; 
-            if(j.department_routing !== 'ซ่อม') return;
-
-            const fullStation = computeHighestStationIFS(j);
-            let key = "ส่งจ๊อบ"; 
-
-            if(fullStation.includes("รอส่งมอบ") || st.includes("11.รถซ่อมเสร็จรอส่งมอบ") || st.includes("12.รอส่งมอบ")) key = "รอส่งมอบ";
-            else if(fullStation.includes("เคาะ")) key = "เคาะ"; 
-            else if(fullStation.includes("โป๊ว")) key = "โป๊ว"; 
-            else if(fullStation.includes("เตรียมพื้น")) key = "เตรียมพื้น"; 
-            else if(fullStation.includes("พ่นสี")) key = "พ่นสี"; 
-            else if(fullStation.includes("ประกอบ")) key = "ประกอบ"; 
-            else if(fullStation.includes("ขัดสี")) key = "ขัดสี"; 
-            else if(fullStation.includes("QC")) key = "QC"; 
-            else if(fullStation.includes("แม็ก")) key = "แม็ก"; 
-            else if(fullStation.includes("กระจก")) key = "กระจก"; 
-            else if(fullStation.includes("ฟิล์ม")) key = "ฟิล์ม"; 
-            else if(fullStation.includes("พักซ่อม")) key = "พักซ่อม"; 
-            
-            if(counters[key] !== undefined) { 
-                counters[key]++; 
-                stationJobs[key].push(j); 
-            }
-        });
-
-        if(chartInstance) chartInstance.destroy();
-        const chartEl = document.getElementById('stationPieChart');
-        if(!chartEl) return;
-        
-        const ctx = chartEl.getContext('2d');
-        chartInstance = new Chart(ctx, {
-            type: 'doughnut',
-            data: {
-                labels: Object.keys(counters).filter(k => counters[k] > 0), 
-                datasets: [{ 
-                    data: Object.values(counters).filter(v => v > 0), 
-                    backgroundColor: ['#64748b', '#ef4444', '#f97316', '#f59e0b', '#eab308', '#84cc16', '#22c55e', '#10b981', '#06b6d4', '#3b82f6', '#6366f1', '#a855f7', '#ec4899', '#6b7280'],
-                    borderWidth: 1, borderColor: '#ffffff', hoverOffset: 12
-                }]
-            },
-            options: { 
-                responsive: true, maintainAspectRatio: false, 
-                plugins: { 
-                    legend: { position: 'right', labels: { color: '#475569', font: { family: 'Kanit', size: 13 } } },
-                    datalabels: { color: '#ffffff', font: { family: 'Kanit', weight: 'bold', size: 13 }, textAlign: 'center', formatter: (val, context) => { return val > 0 ? context.chart.data.labels[context.dataIndex] + '\n' + val + ' คัน' : ''; } }
-                }, 
-                cutout: '55%',
-                onClick: (event, elements) => {
-                    if (elements.length > 0) {
-                        const index = elements[0].index;
-                        const labelName = chartInstance.data.labels[index];
-                        
-                        if (labelName === 'รอส่งมอบ') {
-                            filterBoardByKpi('done');
-                        } else {
-                            switchTab('tab-board');
-                            let filterVal = labelName;
-                            if(labelName === 'พักซ่อม') filterVal = '11.พักซ่อม';
-                            else if(labelName === 'ฟิล์ม') filterVal = '10.ฟิล์ม';
-                            else if(labelName === 'กระจก') filterVal = '09.กระจก';
-                            else if(labelName === 'แม็ก') filterVal = '08.แม็ก';
-                            else if(labelName === 'QC') filterVal = '07.QC';
-                            else if(labelName === 'ขัดสี') filterVal = '06.ขัดสี';
-                            else if(labelName === 'ประกอบ') filterVal = '05.ประกอบ';
-                            else if(labelName === 'พ่นสี') filterVal = '04.พ่นสี';
-                            else if(labelName === 'เตรียมพื้น') filterVal = '03.เตรียมพื้น';
-                            else if(labelName === 'โป๊ว') filterVal = '02.โป๊ว';
-                            else if(labelName === 'เคาะ') filterVal = '01.เคาะ';
-                            else if(labelName === 'ส่งจ๊อบ') filterVal = 'ส่งจ๊อบ'; 
-
-                            document.getElementById('global_search_input').value = filterVal;
-                            runTableFilters();
-                        }
-                    }
-                }
-            }
-        });
-
-        if(!breakdownDiv) return;
-        
-        let listHTML = '';
-        Object.keys(stationJobs).forEach(stationKey => {
-            if(stationJobs[stationKey].length > 0) {
-                stationJobs[stationKey].sort((a, b) => {
-                    let dateA = a.target_finish_date ? new Date(a.target_finish_date).getTime() : Infinity; 
-                    let dateB = b.target_finish_date ? new Date(b.target_finish_date).getTime() : Infinity;
-                    return dateA - dateB;
-                });
-
-                const safeKeyId = stationKey.replace(/[\s\.\/]/g, '_');
-                listHTML += `
-                    <div class="mb-4 bg-white rounded-xl border border-slate-200 overflow-hidden shadow-sm transition-all duration-300">
-                        <div onclick="document.getElementById('collapse_${safeKeyId}').classList.toggle('hidden'); this.querySelector('.fa-chevron-down').classList.toggle('rotate-180');" class="bg-slate-50 hover:bg-slate-100 px-5 py-4 flex justify-between items-center border-b border-slate-200 cursor-pointer select-none transition-colors">
-                            <h4 class="font-bold text-[#00320D] text-base flex items-center gap-2"><i class="fa-solid fa-layer-group text-amber-500"></i> สถานี: ${stationKey}</h4>
-                            <div class="flex items-center gap-3">
-                                <span class="bg-amber-100 text-amber-800 border border-amber-200 text-xs font-bold px-3 py-1 rounded-full">${stationJobs[stationKey].length} คัน</span>
-                                <i class="fa-solid fa-chevron-down text-slate-400 transition-transform duration-300"></i>
-                            </div>
-                        </div>
-                        <div id="collapse_${safeKeyId}" class="divide-y divide-slate-100 hidden">
-                `;
-                stationJobs[stationKey].forEach(j => {
-                    const target = j.target_finish_date ? formatThaiDate(j.target_finish_date) : 'ยังไม่ระบุ'; 
-                    const actual = j.repair_finish_date ? j.repair_finish_date.split('T')[0] : '';
-                    const isOverdue = checkOverdue(j);
-                    listHTML += `
-                        <div class="px-5 py-4 flex flex-col lg:flex-row justify-between items-start lg:items-center hover:bg-amber-50/40 transition gap-4 ${isOverdue ? 'bg-red-50/50' : ''}">
-                            <div>
-                                <span class="text-slate-800 font-mono font-bold px-2 py-1 rounded text-sm mr-2 border shadow-sm ${isOverdue ? 'bg-red-100 border-red-300 text-red-700' : 'bg-white border-slate-300'}">${isOverdue ? '<i class="fa-solid fa-circle-exclamation text-red-500 mr-1"></i>' : ''}${j.car_plate || '-'}</span>
-                                <span class="text-slate-600 text-sm font-semibold">${j.car_brand} ${j.car_model || ''}</span>
-                            </div>
-                            <div class="flex items-center gap-6 w-full lg:w-auto justify-between lg:justify-end">
-                                <div class="text-right"><div class="text-[11px] text-slate-500 mb-0.5">เป้าซ่อมเสร็จ</div><div class="text-sm font-mono font-bold ${isOverdue ? 'text-red-500' : (target === 'ยังไม่ระบุ' ? 'text-slate-400' : 'text-blue-600')}">${target}</div></div>
-                                <div class="text-right flex items-center gap-3">
-                                    <div class="text-right hidden sm:block">
-                                        <div class="text-[11px] text-[#00320D] mb-0.5 font-bold"><i class="fa-solid fa-pen text-[9px] text-amber-500"></i> เสร็จจริง</div>
-                                        <input type="date" min="${getTodayString()}" value="${actual}" onchange="fastUpdateField('${j.id}', 'repair_finish_date', this.value); setTimeout(renderPieChartAndList, 800);" class="bg-white border border-slate-300 rounded-lg px-2 py-1.5 text-sm text-[#00320D] font-bold outline-none focus:border-amber-400 focus:ring-1 focus:ring-amber-400 hover:bg-slate-50 transition cursor-pointer w-[130px] shadow-sm">
-                                    </div>
-                                    <button onclick="openModal('${j.id}')" class="ml-2 px-4 py-2 bg-amber-400 hover:bg-amber-500 text-[#00320D] text-sm font-bold rounded-lg shadow-sm transition flex items-center gap-1.5 whitespace-nowrap"><i class="fa-solid fa-pen-to-square"></i> อัปเดต</button>
-                                </div>
-                            </div>
-                        </div>`;
-                });
-                listHTML += `</div></div>`;
-            }
-        });
-        
-        breakdownDiv.innerHTML = listHTML || '<div class="text-center py-10 text-slate-500 text-base font-bold">🎉 ไม่มีรถค้างในสถานีเลยครับ!</div>';
-        
-    }, 15); // ตั้งหน่วง 15ms เพื่อคืนพื้นที่ให้ UI วาดรูปโหลดให้เสร็จก่อน
+// Group existing jobs once; create vehicle rows only when a station is opened.
+const repairSummaryStations = [
+    ['ส่งจ๊อบ', 'ส่งจ๊อบ', '#64748b'], ['เคาะ', '01.เคาะ', '#ef4444'],
+    ['โป๊ว', '02.โป๊ว', '#f97316'], ['เตรียมพื้น', '03.เตรียมพื้น', '#f59e0b'],
+    ['พ่นสี', '04.พ่นสี', '#eab308'], ['ประกอบ', '05.ประกอบ', '#84cc16'],
+    ['ขัดสี', '06.ขัดสี', '#22c55e'], ['QC', '07.QC', '#10b981'],
+    ['แม็ก', '08.แม็ก', '#06b6d4'], ['กระจก', '09.กระจก', '#3b82f6'],
+    ['ฟิล์ม', '10.ฟิล์ม', '#6366f1'], ['พักซ่อม', '11.พักซ่อม', '#a855f7'],
+    ['รอส่งมอบ', '12.รอส่งมอบ', '#ec4899']
+];
+function repairSummaryStationKey(job, station = job.calculated_station || '') {
+    const status = String(job.job_status || '');
+    if (station.includes('รอส่งมอบ') || status.includes('11.รถซ่อมเสร็จรอส่งมอบ') || status.includes('12.รอส่งมอบ')) return 'รอส่งมอบ';
+    return repairSummaryStations.find(([label]) => label !== 'ส่งจ๊อบ' && station.includes(label))?.[0] || 'ส่งจ๊อบ';
 }
+function buildRepairSummary(jobs, branch, stationFor = job => job.calculated_station || '') {
+    const groups = new Map(repairSummaryStations.map(([label]) => [label, []]));
+    for (const job of jobs) {
+        if (branch !== 'ALL' && job.branch_name !== branch) continue;
+        if (job.department_routing !== 'ซ่อม' || String(job.job_status || '').includes('ยกเลิก')) continue;
+        groups.get(repairSummaryStationKey(job, stationFor(job))).push(job);
+    }
+    return groups;
+}
+function sortRepairSummaryJobs(jobs) {
+    const day = value => /^\d{4}-\d{2}-\d{2}/.test(String(value || '')) ? String(value).slice(0, 10) : '9999-99-99';
+    return jobs.map((job, index) => ({job, index, day: day(job.target_finish_date)}))
+        .sort((a, b) => a.day.localeCompare(b.day) || a.index - b.index).map(item => item.job);
+}
+const RepairSummary = (() => {
+    const pageSize = 20;
+    let dirty = true, pending = false, lastBranch, lastDay, lastJobs;
+    let groups = new Map(), expanded = new Set();
+    const byId = id => document.getElementById(id);
+    const active = () => byId('tab-summary')?.classList.contains('active');
+    function node(tag, className, text) {
+        const element = document.createElement(tag);
+        if (className) element.className = className;
+        if (text !== undefined) element.textContent = text;
+        return element;
+    }
+    function showStation(label) {
+        if (typeof RepairMobile !== 'undefined') RepairMobile.reset();
+        if (label === 'รอส่งมอบ') { filterBoardByKpi('done'); return; }
+        activeFilters = {};
+        activeKpiFilter = null;
+        isCalendarFilterActive = false;
+        byId('global_search_input').value = '';
+        const column = columnsDef.find(item => item.key === 'calculated_station');
+        if (column) activeFilters[column.idx] = new Set([repairSummaryStations.find(([key]) => key === label)[1]]);
+        switchTab('tab-board');
+        runTableFilters();
+    }
+    function updateChart() {
+        const canvas = byId('stationPieChart');
+        if (!canvas) return;
+        const visible = repairSummaryStations.filter(([label]) => groups.get(label).length);
+        const labels = visible.map(([label]) => label);
+        const values = visible.map(([label]) => groups.get(label).length);
+        const colors = visible.map(([, , color]) => color);
+        if (chartInstance) {
+            chartInstance.data.labels = labels;
+            Object.assign(chartInstance.data.datasets[0], {data: values, backgroundColor: colors});
+            chartInstance.update('none');
+            return;
+        }
+        chartInstance = new Chart(canvas.getContext('2d'), {
+            type: 'doughnut',
+            data: {labels, datasets: [{data: values, backgroundColor: colors, borderWidth: 1, borderColor: '#fff', hoverOffset: 8}]},
+            options: {
+                responsive: true, maintainAspectRatio: false, animation: false, cutout: '55%',
+                plugins: {
+                    legend: {position: 'bottom', labels: {color: '#475569', font: {family: 'Kanit', size: 12}}},
+                    datalabels: {color: '#fff', font: {family: 'Kanit', weight: 'bold', size: 12}, textAlign: 'center', formatter: value => value > 0 ? value + ' คัน' : ''}
+                },
+                onClick: (_, elements) => { if (elements.length) showStation(chartInstance.data.labels[elements[0].index]); }
+            }
+        });
+    }
+    function vehicleRow(job) {
+        const overdue = checkOverdue(job);
+        const row = node('div', 'station-summary-car' + (overdue ? ' is-overdue' : ''));
+        const info = node('div', 'station-summary-car-info');
+        info.append(node('strong', 'station-summary-plate', job.car_plate || 'ไม่ระบุทะเบียน'));
+        info.append(node('p', '', [job.car_brand, job.car_model].filter(Boolean).join(' · ')));
+        info.append(node('small', '', 'SA: ' + (job.sa_owner || 'ไม่ระบุ') + ' · ใบงาน #' + job.id));
+        const dates = node('div', 'station-summary-dates');
+        dates.append(node('p', overdue ? 'station-summary-overdue' : '', 'เป้าซ่อมเสร็จ: ' + (job.target_finish_date ? formatThaiDate(job.target_finish_date) : 'ยังไม่ระบุ')));
+        dates.append(node('p', '', 'เสร็จจริง: ' + (job.repair_finish_date ? formatThaiDate(job.repair_finish_date) : 'ยังไม่ระบุ')));
+        const update = node('button', 'station-summary-update', 'อัปเดต');
+        update.type = 'button';
+        update.addEventListener('click', () => openModal(job.id));
+        row.append(info, dates, update);
+        return row;
+    }
+    function stationSection(label, jobs, index) {
+        const section = node('section', 'station-summary-group');
+        const heading = node('h3');
+        const toggle = node('button', 'station-summary-toggle');
+        const panelId = 'station_summary_panel_' + index;
+        toggle.type = 'button';
+        toggle.setAttribute('aria-controls', panelId);
+        toggle.append(node('span', '', 'สถานี: ' + label), node('span', 'station-summary-badge', jobs.length + ' คัน'), node('span', 'station-summary-arrow', '⌄'));
+        heading.append(toggle);
+        const panel = node('div', 'station-summary-panel');
+        panel.id = panelId;
+        const list = node('div', 'station-summary-vehicles');
+        const count = node('p', 'station-summary-count');
+        const more = node('button', 'station-summary-more', 'ดูเพิ่มอีก 20 คัน'); more.type = 'button';
+        const board = node('button', 'station-summary-board', 'ดูสถานีนี้ในคิวรถ'); board.type = 'button';
+        board.addEventListener('click', () => showStation(label));
+        panel.append(count, list, more, board);
+        let sorted, shown = 0;
+        function appendPage() {
+            if (!sorted) sorted = sortRepairSummaryJobs(jobs);
+            const end = Math.min(shown + pageSize, sorted.length);
+            const fragment = document.createDocumentFragment();
+            for (let i = shown; i < end; i++) fragment.append(vehicleRow(sorted[i]));
+            list.append(fragment); shown = end;
+            count.textContent = 'แสดง ' + shown + ' จาก ' + jobs.length + ' คัน · เรียงตามเป้าซ่อมเสร็จ';
+            more.hidden = shown >= jobs.length;
+            more.textContent = 'ดูเพิ่มอีก ' + Math.min(pageSize, jobs.length - shown) + ' คัน';
+        }
+        more.addEventListener('click', appendPage);
+        function setOpen(open) {
+            toggle.setAttribute('aria-expanded', String(open)); panel.hidden = !open;
+            if (open) { expanded.add(label); if (!shown) appendPage(); }
+            else { expanded.delete(label); list.replaceChildren(); shown = 0; }
+        }
+        toggle.addEventListener('click', () => setOpen(panel.hidden));
+        setOpen(expanded.has(label));
+        section.append(heading, panel);
+        return section;
+    }
+    function draw() {
+        pending = false;
+        if (!active()) return;
+        const holder = byId('station_breakdown_list');
+        if (!holder) return;
+        const today = getTodayString();
+        if (!dirty && lastJobs === originalRepairJobs && lastBranch === selectedBranchFilter && lastDay === today) return;
+        if (lastBranch !== selectedBranchFilter) expanded.clear();
+        groups = buildRepairSummary(originalRepairJobs, selectedBranchFilter, computeHighestStationIFS);
+        const fragment = document.createDocumentFragment();
+        for (const [index, [label]] of repairSummaryStations.entries()) {
+            if (groups.get(label).length) fragment.append(stationSection(label, groups.get(label), index));
+            else expanded.delete(label);
+        }
+        if (!fragment.childNodes.length) fragment.append(node('p', 'station-summary-empty', 'ไม่มีรถค้างในสถานีสำหรับสาขาที่เลือก'));
+        holder.replaceChildren(fragment); updateChart();
+        lastJobs = originalRepairJobs; lastBranch = selectedBranchFilter; lastDay = today; dirty = false;
+    }
+    function render() { if (!pending && active()) {pending = true; requestAnimationFrame(draw);} }
+    function invalidate() {dirty = true; render();}
+    return {render, invalidate};
+})();
+function renderPieChartAndList() { RepairSummary.render(); }
+if (typeof module === 'object' && module.exports) module.exports = {repairSummaryStationKey, buildRepairSummary, sortRepairSummaryJobs};
