@@ -412,6 +412,7 @@ function runTableFilters() {
         const searchTxt = (document.getElementById('global_search_input')?.value || '').toLowerCase();
         
         const filteredData = originalRepairJobs.filter(job => {
+            if (typeof RepairMobile !== 'undefined' && !RepairMobile.matches(job)) return false;
             if (selectedBranchFilter !== 'ALL' && job.branch_name !== selectedBranchFilter) return false;
             if (!isCalendarFilterActive && job.department_routing !== 'ซ่อม') return false;
 
@@ -465,6 +466,7 @@ function filterBoardByKpi(type) {
 }
 
 function clearAllFilters() {
+    if (typeof RepairMobile !== 'undefined') RepairMobile.reset();
     activeFilters = {}; 
     activeKpiFilter = null; 
     isCalendarFilterActive = false; 
@@ -491,6 +493,7 @@ function openKpiModal(type) {
 }
 
 async function fetchJobList() {
+    if (typeof RepairMobile !== 'undefined') RepairMobile.loading();
     try {
         document.getElementById('repair_list_body').innerHTML = `<tr><td colspan="${columnsDef.length}" class="text-center py-12 text-slate-400 font-mono text-sm"><i class="fa-solid fa-circle-notch fa-spin text-[#00320D] text-lg mr-2"></i> กำลังโหลดข้อมูล...</td></tr>`;
         const nocache = `?_t=${new Date().getTime()}`;
@@ -519,7 +522,12 @@ async function fetchJobList() {
         updateKPIs();
         if(typeof renderCalendar === 'function') renderCalendar(); 
         runTableFilters();
-    } catch (err) { console.error("โหลดข้อมูลพัง:", err); showToast("โหลดใบงานไม่สำเร็จ กรุณาลองใหม่", "error"); runTableFilters(); }
+    } catch (err) {
+        console.error("โหลดข้อมูลพัง:", err);
+        showToast("โหลดใบงานไม่สำเร็จ กรุณาลองใหม่", "error");
+        if (typeof RepairMobile !== 'undefined') RepairMobile.loading(true);
+        runTableFilters();
+    }
 }
 
 async function fastUpdateField(id, field, value) {
@@ -584,6 +592,7 @@ function renderAllTags(partsStr, bgClass, textClass, borderClass) {
 }
 
 function renderRepairListTable(data) {
+    if (typeof RepairMobile !== 'undefined' && RepairMobile.render(data || [])) return;
     const tbody = document.getElementById('repair_list_body');
     if(!data || data.length === 0) {
         tbody.innerHTML = `<tr><td colspan="${columnsDef.length}" class="p-12 text-center text-slate-400 font-bold bg-white text-base">📭 ไม่พบข้อมูลรถที่ตรงตามเงื่อนไข</td></tr>`;
@@ -1022,6 +1031,7 @@ async function openModal(jobId) {
         document.getElementById('m_repair_notes').value = job.repair_notes || '';
 
         document.getElementById('stationModal').classList.remove('hidden');
+        if (typeof RepairMobile !== 'undefined') RepairMobile.onOpen();
     } catch(e) { console.log(e); }
 }
 
@@ -1033,7 +1043,10 @@ function validateRepairDate(input) {
     }
 }
 
-function closeModal() { document.getElementById('stationModal').classList.add('hidden'); }
+function closeModal() {
+    document.getElementById('stationModal').classList.add('hidden');
+    if (typeof RepairMobile !== 'undefined') RepairMobile.onClose();
+}
 
 async function submitRepairStation() {
     const mainInputVal = document.getElementById('input_custom_main').value.trim();

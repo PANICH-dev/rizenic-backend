@@ -115,6 +115,7 @@
         .resizer { position: absolute; top: 0; right: 0; width: 6px; height: 100%; cursor: col-resize; user-select: none; z-index: 20; }
         .resizer:hover, .resizer.resizing { background-color: #f59e0b !important; }
     </style>
+    <link rel="stylesheet" href="repair_mobile.css?v=20261210.1">
     <style id="dynamic-col-styles"></style>
 </head>
 <body class="text-slate-800">
@@ -302,6 +303,22 @@
                         </div>
                     </div>
 
+                    <div class="repair-mobile-panel">
+                        <div class="repair-mobile-tools">
+                            <label for="repair_mobile_search">ค้นหาคิวรถ
+                                <input id="repair_mobile_search" type="search" placeholder="ทะเบียน / ลูกค้า / SA / ใบงาน" autocomplete="off">
+                            </label>
+                            <div class="repair-mobile-filter-row">
+                                <label for="repair_mobile_station">สถานีปัจจุบัน
+                                    <select id="repair_mobile_station"><option value="">ทุกสถานี</option></select>
+                                </label>
+                                <button type="button" id="repair_mobile_clear">ล้างตัวกรอง</button>
+                            </div>
+                        </div>
+                        <p id="repair_mobile_count" role="status" aria-live="polite"></p>
+                        <div id="repair_mobile_cards"><p class="repair-mobile-empty">กำลังโหลดคิวรถ…</p></div>
+                        <button type="button" id="repair_mobile_more" hidden>ดูเพิ่ม</button>
+                    </div>
                     <div class="table-container flex-1">
                         <table class="excel-table" id="repairTable">
                             <thead>
@@ -333,23 +350,23 @@
     </div>
 
     <!-- 🌟 MODAL: อัปเดตช่างแบบ WIZARD TIMELINE -->
-    <div id="stationModal" class="fixed inset-0 bg-slate-900/60 backdrop-blur-sm z-[110] flex items-center justify-center hidden p-4">
+    <div id="stationModal" role="dialog" aria-modal="true" aria-labelledby="station_modal_title" class="fixed inset-0 bg-slate-900/60 backdrop-blur-sm z-[110] flex items-center justify-center hidden p-4">
         <div class="bg-white rounded-2xl w-full max-w-5xl shadow-2xl flex flex-col max-h-[95vh] overflow-hidden">
             
             <div class="bg-[#00320D] px-6 py-4 flex justify-between items-center text-white shrink-0 shadow-md">
                 <div class="flex items-center gap-3">
                     <i class="fa-solid fa-pen-to-square text-amber-400 text-2xl"></i>
                     <div>
-                        <h2 class="font-bold text-xl leading-tight">อัปเดตสถานะงานซ่อม</h2>
+                        <h2 id="station_modal_title" class="font-bold text-xl leading-tight">อัปเดตสถานะงานซ่อม</h2>
                         <p class="text-sm text-white/70 font-mono">ทะเบียน: <span id="m_plate" class="text-amber-300 font-bold"></span> | <span id="m_car"></span> <span id="m_vin" class="text-emerald-300 font-mono text-xs ml-2 bg-emerald-900/50 px-2 py-0.5 rounded border border-emerald-700"></span></p>
                     </div>
                 </div>
-                <button onclick="closeModal()" class="text-white/50 hover:text-white transition text-2xl"><i class="fa-solid fa-xmark"></i></button>
+                <button id="station_modal_close" aria-label="ปิดหน้าอัปเดต" onclick="closeModal()" class="text-white/50 hover:text-white transition text-2xl"><i class="fa-solid fa-xmark"></i></button>
             </div>
             
             <input type="hidden" id="m_job_id"><div class="px-6 pt-3"><button type="button" onclick="JobFollowups.openJob(document.getElementById('m_job_id').value)" class="px-4 py-2 bg-amber-100 text-amber-900 rounded-lg font-bold">สนทนา / ติดตามใบงานนี้</button> <a href="job_followups.html" class="text-sm text-green-800">เปิดหน้าจัดการติดตาม</a></div>
             
-            <div class="flex-1 overflow-y-auto custom-scrollbar p-4 md:p-6 bg-slate-50 space-y-6">
+            <div id="station_modal_body" class="flex-1 overflow-y-auto custom-scrollbar p-4 md:p-6 bg-slate-50 space-y-6">
 
                 <!-- ข้อมูลลูกค้า & อ้างอิง -->
                 <div class="bg-white border border-slate-200 p-4 md:p-5 rounded-xl shadow-sm flex flex-col md:flex-row justify-between md:items-center gap-4">
@@ -466,7 +483,7 @@
 
             </div>
             
-            <div class="bg-white border-t border-slate-200 px-4 md:px-6 py-4 flex justify-end gap-3 shrink-0">
+            <div id="station_modal_footer" class="bg-white border-t border-slate-200 px-4 md:px-6 py-4 flex justify-end gap-3 shrink-0">
                 <button onclick="closeModal()" class="px-5 py-2.5 text-sm font-bold text-slate-600 bg-white border border-slate-300 rounded-lg hover:bg-slate-50 transition">ยกเลิก</button>
                 <button onclick="submitRepairStation()" class="px-6 md:px-8 py-2.5 text-sm font-bold text-[#00320D] bg-amber-400 border border-amber-500 rounded-lg hover:bg-amber-500 transition shadow-sm flex items-center gap-2"><i class="fa-solid fa-check"></i> บันทึกข้อมูล</button>
             </div>
@@ -474,7 +491,8 @@
     </div>
 
     <script src="job_team.js?v=20261126.3"></script>
-    <script src="repair_board.js?v=20261209.1"></script>
+    <script src="repair_mobile.js?v=20261210.1"></script>
+    <script src="repair_board.js?v=20261210.1"></script>
     <script src="repair_calendar.js?v=20261127.2"></script>
     <script src="repair_summary.js?v=3"></script>
 <script src="job_followups.js?v=20261204.4"></script>
