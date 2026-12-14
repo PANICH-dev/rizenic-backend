@@ -455,6 +455,7 @@ function runTableFilters() {
                 else if (key === 'car_brand') { val = `${JobTeam.text(job.car_brand || '')} ${JobTeam.text(job.car_model || '')}`.trim(); }
                 else if (key === 'main_part_qty') { val = String(Number(job.main_part_qty) || (job.main_part_name ? job.main_part_name.split(',').filter(Boolean).length : 0)); }
                 else if (key === 'sub_part_qty') { val = String(Number(job.sub_part_qty) || (job.sub_part_name ? job.sub_part_name.split(',').filter(Boolean).length : 0)); }
+                else if (key === 'calculated_station' && typeof RepairSummary !== 'undefined') { val = RepairSummary.filterValue(job); }
                 else { val = String(job[key] || '').trim(); }
                 if (!activeFilters[colIdx].has(val)) return false;
             }

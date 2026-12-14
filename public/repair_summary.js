@@ -9,9 +9,16 @@ const repairSummaryStations = [
     ['รอส่งมอบ', '12.รอส่งมอบ', '#ec4899']
 ];
 function repairSummaryStationKey(job, station = job.calculated_station || '') {
-    const status = String(job.job_status || '');
+    const status = String(job.job_status || '').trim();
+    // A hold is a work state, not a specialist task. Keep it visible separately.
+    if (/^21(?:\.|$)/.test(status) || status === 'พักซ่อม') return 'พักซ่อม';
     if (station.includes('รอส่งมอบ') || status.includes('11.รถซ่อมเสร็จรอส่งมอบ') || status.includes('12.รอส่งมอบ')) return 'รอส่งมอบ';
+    if (job.station_pak === true || job.station_pak === 1 || /^(true|1)$/i.test(String(job.station_pak || '').trim())) return 'พักซ่อม';
     return repairSummaryStations.find(([label]) => label !== 'ส่งจ๊อบ' && station.includes(label))?.[0] || 'ส่งจ๊อบ';
+}
+function repairSummaryFilterValue(job, station = job.calculated_station || '') {
+    const key = repairSummaryStationKey(job, station);
+    return repairSummaryStations.find(([label]) => label === key)[1];
 }
 function buildRepairSummary(jobs, branch, stationFor = job => job.calculated_station || '') {
     const groups = new Map(repairSummaryStations.map(([label]) => [label, []]));
@@ -155,7 +162,7 @@ const RepairSummary = (() => {
     }
     function render() { if (!pending && active()) {pending = true; requestAnimationFrame(draw);} }
     function invalidate() {dirty = true; render();}
-    return {render, invalidate};
+    return {render, invalidate, filterValue: job => repairSummaryFilterValue(job, computeHighestStationIFS(job))};
 })();
 function renderPieChartAndList() { RepairSummary.render(); }
-if (typeof module === 'object' && module.exports) module.exports = {repairSummaryStationKey, buildRepairSummary, sortRepairSummaryJobs};
+if (typeof module === 'object' && module.exports) module.exports = {repairSummaryStationKey, repairSummaryFilterValue, buildRepairSummary, sortRepairSummaryJobs};

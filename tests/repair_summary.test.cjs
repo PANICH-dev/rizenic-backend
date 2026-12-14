@@ -1,6 +1,6 @@
 const test = require('node:test');
 const assert = require('node:assert/strict');
-const {repairSummaryStationKey, buildRepairSummary, sortRepairSummaryJobs} = require('../public/repair_summary');
+const {repairSummaryStationKey, repairSummaryFilterValue, buildRepairSummary, sortRepairSummaryJobs} = require('../public/repair_summary');
 const job = (id, extra = {}) => ({id, branch_name: 'Nawamin', department_routing: 'ซ่อม', job_status: '10.กำลังซ่อม', calculated_station: '04.พ่นสี', ...extra});
 test('Summary counts each eligible job once and filters branch, routing and cancellations', () => {
     const jobs = [job(1), job(2, {branch_name: 'Rangsit'}), job(3, {department_routing: 'บริการ'}), job(4, {job_status: '18.ลูกค้ายกเลิก'}), job(5, {job_status: '11.รถซ่อมเสร็จรอส่งมอบ'})];
@@ -23,4 +23,21 @@ test('Opening a group sorts earliest targets first, missing dates last, without 
     const jobs = [job(1, {target_finish_date: null}), job(2, {target_finish_date: '2026-12-20'}), job(3, {target_finish_date: '2026-12-10T17:00:00Z'}), job(4, {target_finish_date: '2026-12-10'}), job(5, {target_finish_date: ''})];
     assert.deepEqual(sortRepairSummaryJobs(jobs).map(row => row.id), [3, 4, 2, 1, 5]);
     assert.deepEqual(jobs.map(row => row.id), [1, 2, 3, 4, 5]);
+});
+
+test('Paused jobs remain in their own summary group despite saved main progress', () => {
+    const jobs = [job(1, {station_pak: true}), job(2, {job_status: '21.พักซ่อม', station_pak: false, calculated_station: '07.QC'}), job(3, {station_pak: 'TRUE'}), job(4, {station_pak: 'false'}), job(5, {station_mag: true}), job(6, {station_film: true}), job(7, {branch_name: 'Rangsit', station_pak: 1})];
+    const groups = buildRepairSummary(jobs, 'ALL');
+    assert.deepEqual(groups.get('พักซ่อม').map(row => row.id), [1, 2, 3, 7]);
+    assert.deepEqual(groups.get('พ่นสี').map(row => row.id), [4, 5, 6]);
+    assert.equal([...groups.values()].flat().length, jobs.length);
+    assert.equal(buildRepairSummary(jobs, 'Nawamin').get('พักซ่อม').length, 3);
+    assert.deepEqual(jobs.filter(row => repairSummaryFilterValue(row) === '11.พักซ่อม').map(row => row.id), [1, 2, 3, 7]);
+});
+
+test('Explicit paused status wins over old ready flags, while ordinary ready jobs stay ready', () => {
+    assert.equal(repairSummaryStationKey(job(1, {job_status: '21.พักซ่อม', calculated_station: '12.รอส่งมอบ'})), 'พักซ่อม');
+    assert.equal(repairSummaryStationKey(job(2, {job_status: '11.รถซ่อมเสร็จรอส่งมอบ', station_pak: true})), 'รอส่งมอบ');
+    assert.equal(repairSummaryStationKey(job(3, {calculated_station: '12.รอส่งมอบ', station_pak: true})), 'รอส่งมอบ');
+    assert.equal(repairSummaryStationKey(job(4, {station_pak: false, station_mag: true})), 'พ่นสี');
 });

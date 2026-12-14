@@ -12,7 +12,8 @@ const RepairMobile = (() => {
     }
     function matches(job) {
         const station = byId('repair_mobile_station')?.value;
-        return !viewport.matches || !station || job.calculated_station === station;
+        const currentStation = typeof RepairSummary !== 'undefined' ? RepairSummary.filterValue(job) : job.calculated_station;
+        return !viewport.matches || !station || currentStation === station;
     }
     function reset() {
         if (byId('repair_mobile_search')) byId('repair_mobile_search').value = '';
@@ -24,7 +25,8 @@ const RepairMobile = (() => {
         const article = node('article', 'repair-car-card' + (overdue ? ' is-overdue' : ''));
         const top = node('div', 'repair-card-top');
         top.append(node('h3', '', job.car_plate || 'ไม่ระบุทะเบียน'));
-        top.append(node('span', 'repair-card-station', job.calculated_station || 'ส่งจ๊อบ'));
+        const station = typeof RepairSummary !== 'undefined' ? RepairSummary.filterValue(job) : job.calculated_station;
+        top.append(node('span', 'repair-card-station', station || 'ส่งจ๊อบ'));
         article.append(top, node('p', 'repair-card-model', [job.car_brand, job.car_model, job.car_color].filter(Boolean).join(' · ') || 'ไม่ระบุรุ่นรถ'));
         const owners = node('p', 'repair-card-owner', 'SA: ' + (job.sa_owner || 'ไม่ระบุ'));
         const collaborators = JobTeam.names(job);
