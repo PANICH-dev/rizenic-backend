@@ -84,6 +84,9 @@ const RepairSummary = (() => {
         info.append(node('strong', 'station-summary-plate', job.car_plate || 'ไม่ระบุทะเบียน'));
         info.append(node('p', '', [job.car_brand, job.car_model].filter(Boolean).join(' · ')));
         info.append(node('small', '', 'SA: ' + (job.sa_owner || 'ไม่ระบุ') + ' · ใบงาน #' + job.id));
+        const additional = [['station_mag', 'ซ่อมแม็ก'], ['station_kraj', 'กระจก'], ['station_film', 'ฟิล์ม'], ['station_pak', 'พักซ่อม']]
+            .filter(([key]) => isTrue(job[key])).map(([, label]) => label);
+        if (additional.length) info.append(node('p', '', 'งานเพิ่มเติม: ' + additional.join(' · ')));
         const dates = node('div', 'station-summary-dates');
         dates.append(node('p', overdue ? 'station-summary-overdue' : '', 'เป้าซ่อมเสร็จ: ' + (job.target_finish_date ? formatThaiDate(job.target_finish_date) : 'ยังไม่ระบุ')));
         dates.append(node('p', '', 'เสร็จจริง: ' + (job.repair_finish_date ? formatThaiDate(job.repair_finish_date) : 'ยังไม่ระบุ')));

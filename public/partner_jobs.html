@@ -245,10 +245,19 @@
         // คำนวณสถานีช่างจาก Checkbox
         function isTrue(val) { return val === 'TRUE' || val === '1' || val === true || val === 1; }
         function computeStation(j) {
-            if(isTrue(j.station_ready)) return "12.รอส่งมอบ"; if(isTrue(j.station_pak)) return "11.พักซ่อม"; if(isTrue(j.station_film)) return "10.ฟิล์ม";
-            if(isTrue(j.station_kraj)) return "09.กระจก"; if(isTrue(j.station_mag)) return "08.ซ่อมแม็ก"; if(isTrue(j.station_qc)) return "07.QC";
-            if(isTrue(j.station_kat)) return "06.ขัดสี"; if(isTrue(j.station_prak)) return "05.ประกอบ"; if(isTrue(j.station_pon)) return "04.พ่นสี";
-            if(isTrue(j.station_puan)) return "03.เตรียมพื้น"; if(isTrue(j.station_pou)) return "02.โป๊ว"; if(isTrue(j.station_kho)) return "01.เคาะ";
+            // Specialist checkboxes are independent; show saved main progress first.
+            if(isTrue(j.station_ready)) return "12.รอส่งมอบ";
+            if(isTrue(j.station_qc)) return "07.QC";
+            if(isTrue(j.station_kat)) return "06.ขัดสี";
+            if(isTrue(j.station_prak)) return "05.ประกอบ";
+            if(isTrue(j.station_pon)) return "04.พ่นสี";
+            if(isTrue(j.station_puan)) return "03.เตรียมพื้น";
+            if(isTrue(j.station_pou)) return "02.โป๊ว";
+            if(isTrue(j.station_kho)) return "01.เคาะ";
+            if(isTrue(j.station_pak)) return "11.พักซ่อม";
+            if(isTrue(j.station_film)) return "10.ฟิล์ม";
+            if(isTrue(j.station_kraj)) return "09.กระจก";
+            if(isTrue(j.station_mag)) return "08.ซ่อมแม็ก";
             return "กำลังเตรียมงาน";
         }
 

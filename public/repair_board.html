@@ -248,11 +248,8 @@ function closeModal(e){ if(e.target.id === 'modal') hideModal(); }
 
 function JobTeamTrue(value){return value===true||value===1||value==='1'||value==='TRUE'||value==='true';}
 function computeHighestStationIFS(j) {
+    // Specialist checkboxes are independent; show saved main progress first.
     if(JobTeamTrue(j.station_ready)) return "12. รอส่งมอบ";
-    if(JobTeamTrue(j.station_pak)) return "11. พักซ่อม";
-    if(JobTeamTrue(j.station_film)) return "10. ฟิล์ม";
-    if(JobTeamTrue(j.station_kraj)) return "09. กระจก";
-    if(JobTeamTrue(j.station_mag)) return "08. ซ่อมแม็ก";
     if(JobTeamTrue(j.station_qc)) return "07. เก็บงาน";
     if(JobTeamTrue(j.station_kat)) return "06. ขัดสี";
     if(JobTeamTrue(j.station_prak)) return "05. ประกอบ";
@@ -260,6 +257,10 @@ function computeHighestStationIFS(j) {
     if(JobTeamTrue(j.station_puan)) return "03. เตรียมพื้น";
     if(JobTeamTrue(j.station_pou)) return "02. โป๊ว";
     if(JobTeamTrue(j.station_kho)) return "01. เคาะ";
+    if(JobTeamTrue(j.station_pak)) return "11. พักซ่อม";
+    if(JobTeamTrue(j.station_film)) return "10. ฟิล์ม";
+    if(JobTeamTrue(j.station_kraj)) return "09. กระจก";
+    if(JobTeamTrue(j.station_mag)) return "08. ซ่อมแม็ก";
     return "ยังไม่ระบุสถานี";
 }
 

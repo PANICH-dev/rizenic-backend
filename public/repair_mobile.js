@@ -30,6 +30,9 @@ const RepairMobile = (() => {
         const collaborators = JobTeam.names(job);
         if (collaborators.length) owners.append(node('span', '', ' | ร่วม: ' + collaborators.join(', ')));
         article.append(owners);
+        const additional = [['station_mag', 'ซ่อมแม็ก'], ['station_kraj', 'กระจก'], ['station_film', 'ฟิล์ม'], ['station_pak', 'พักซ่อม']]
+            .filter(([key]) => isTrue(job[key])).map(([, label]) => label);
+        if (additional.length) article.append(node('p', 'repair-card-owner', 'งานเพิ่มเติม: ' + additional.join(' · ')));
         const dates = node('div', 'repair-card-dates');
         dates.append(node('p', '', 'เป้าซ่อมเสร็จ: ' + formatThaiDate(job.target_finish_date)), node('p', '', 'นัดส่งมอบ: ' + formatThaiDate(job.delivery_date)));
         article.append(dates);
