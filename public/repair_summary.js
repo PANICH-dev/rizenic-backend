@@ -3,22 +3,39 @@ const repairSummaryStations = [
     ['ส่งจ๊อบ', 'ส่งจ๊อบ', '#64748b'], ['เคาะ', '01.เคาะ', '#ef4444'],
     ['โป๊ว', '02.โป๊ว', '#f97316'], ['เตรียมพื้น', '03.เตรียมพื้น', '#f59e0b'],
     ['พ่นสี', '04.พ่นสี', '#eab308'], ['ประกอบ', '05.ประกอบ', '#84cc16'],
-    ['ขัดสี', '06.ขัดสี', '#22c55e'], ['QC', '07.QC', '#10b981'],
-    ['แม็ก', '08.แม็ก', '#06b6d4'], ['กระจก', '09.กระจก', '#3b82f6'],
-    ['ฟิล์ม', '10.ฟิล์ม', '#6366f1'], ['พักซ่อม', '11.พักซ่อม', '#a855f7'],
+    ['ขัดสี', '06.ขัดสี', '#22c55e'], ['กระจก', '09.กระจก', '#3b82f6'],
+    ['QC', '07.QC', '#10b981'], ['พักซ่อม', '11.พักซ่อม', '#a855f7'],
     ['รอส่งมอบ', '12.รอส่งมอบ', '#ec4899']
 ];
+const repairSecondaryStations = [['แม็ก', '08.แม็ก', 'station_mag'], ['ฟิล์ม', '10.ฟิล์ม', 'station_film']];
+const repairSummaryTrue = value => value === true || value === 1 || /^(true|1)$/i.test(String(value || '').trim());
 function repairSummaryStationKey(job, station = job.calculated_station || '') {
     const status = String(job.job_status || '').trim();
     // A hold is a work state, not a specialist task. Keep it visible separately.
     if (/^21(?:\.|$)/.test(status) || status === 'พักซ่อม') return 'พักซ่อม';
     if (station.includes('รอส่งมอบ') || status.includes('11.รถซ่อมเสร็จรอส่งมอบ') || status.includes('12.รอส่งมอบ')) return 'รอส่งมอบ';
-    if (job.station_pak === true || job.station_pak === 1 || /^(true|1)$/i.test(String(job.station_pak || '').trim())) return 'พักซ่อม';
+    if (repairSummaryTrue(job.station_pak)) return 'พักซ่อม';
     return repairSummaryStations.find(([label]) => label !== 'ส่งจ๊อบ' && station.includes(label))?.[0] || 'ส่งจ๊อบ';
 }
 function repairSummaryFilterValue(job, station = job.calculated_station || '') {
     const key = repairSummaryStationKey(job, station);
     return repairSummaryStations.find(([label]) => label === key)[1];
+}
+function matchesRepairStationFilter(job, values, station = job.calculated_station || '') {
+    for (const value of values) {
+        const secondary = repairSecondaryStations.find(([, code]) => code === value);
+        if (secondary ? repairSummaryTrue(job[secondary[2]]) : repairSummaryFilterValue(job, station) === value) return true;
+    }
+    return false;
+}
+function buildRepairSecondarySummary(jobs, branch) {
+    const groups = new Map(repairSecondaryStations.map(([label]) => [label, []]));
+    for (const job of jobs) {
+        if (branch !== 'ALL' && job.branch_name !== branch) continue;
+        if (job.department_routing !== 'ซ่อม' || String(job.job_status || '').includes('ยกเลิก')) continue;
+        for (const [label, , key] of repairSecondaryStations) if (repairSummaryTrue(job[key])) groups.get(label).push(job);
+    }
+    return groups;
 }
 function buildRepairSummary(jobs, branch, stationFor = job => job.calculated_station || '') {
     const groups = new Map(repairSummaryStations.map(([label]) => [label, []]));
@@ -46,15 +63,16 @@ const RepairSummary = (() => {
         if (text !== undefined) element.textContent = text;
         return element;
     }
-    function showStation(label) {
+    function showStation(label, kind = 'main') {
         if (typeof RepairMobile !== 'undefined') RepairMobile.reset();
-        if (label === 'รอส่งมอบ') { filterBoardByKpi('done'); return; }
+        if (kind === 'main' && label === 'รอส่งมอบ') { filterBoardByKpi('done'); return; }
         activeFilters = {};
         activeKpiFilter = null;
         isCalendarFilterActive = false;
         byId('global_search_input').value = '';
         const column = columnsDef.find(item => item.key === 'calculated_station');
-        if (column) activeFilters[column.idx] = new Set([repairSummaryStations.find(([key]) => key === label)[1]]);
+        const stations = kind === 'secondary' ? repairSecondaryStations : repairSummaryStations;
+        if (column) activeFilters[column.idx] = new Set([stations.find(([key]) => key === label)[1]]);
         switchTab('tab-board');
         runTableFilters();
     }
@@ -78,7 +96,8 @@ const RepairSummary = (() => {
                 responsive: true, maintainAspectRatio: false, animation: false, cutout: '55%',
                 plugins: {
                     legend: {position: 'bottom', labels: {color: '#475569', font: {family: 'Kanit', size: 12}}},
-                    datalabels: {color: '#fff', font: {family: 'Kanit', weight: 'bold', size: 12}, textAlign: 'center', formatter: value => value > 0 ? value + ' คัน' : ''}
+                    datalabels: {color: '#fff', font: {family: 'Kanit', weight: 'bold', size: 12}, textAlign: 'center', formatter: (value, context) => value > 0 ? context.chart.data.labels[context.dataIndex] + '\n' + value + ' คัน' : ''},
+                    tooltip: {callbacks: {label: item => item.label + ': ' + item.raw + ' คัน'}}
                 },
                 onClick: (_, elements) => { if (elements.length) showStation(chartInstance.data.labels[elements[0].index]); }
             }
@@ -91,9 +110,9 @@ const RepairSummary = (() => {
         info.append(node('strong', 'station-summary-plate', job.car_plate || 'ไม่ระบุทะเบียน'));
         info.append(node('p', '', [job.car_brand, job.car_model].filter(Boolean).join(' · ')));
         info.append(node('small', '', 'SA: ' + (job.sa_owner || 'ไม่ระบุ') + ' · ใบงาน #' + job.id));
-        const additional = [['station_mag', 'ซ่อมแม็ก'], ['station_kraj', 'กระจก'], ['station_film', 'ฟิล์ม'], ['station_pak', 'พักซ่อม']]
+        const additional = [['station_mag', 'แม็ก'], ['station_film', 'ฟิล์ม']]
             .filter(([key]) => isTrue(job[key])).map(([, label]) => label);
-        if (additional.length) info.append(node('p', '', 'งานเพิ่มเติม: ' + additional.join(' · ')));
+        if (additional.length) info.append(node('p', '', 'สถานีรอง: ' + additional.join(' · ')));
         const dates = node('div', 'station-summary-dates');
         dates.append(node('p', overdue ? 'station-summary-overdue' : '', 'เป้าซ่อมเสร็จ: ' + (job.target_finish_date ? formatThaiDate(job.target_finish_date) : 'ยังไม่ระบุ')));
         dates.append(node('p', '', 'เสร็จจริง: ' + (job.repair_finish_date ? formatThaiDate(job.repair_finish_date) : 'ยังไม่ระบุ')));
@@ -103,14 +122,15 @@ const RepairSummary = (() => {
         row.append(info, dates, update);
         return row;
     }
-    function stationSection(label, jobs, index) {
+    function stationSection(label, jobs, index, kind = 'main') {
         const section = node('section', 'station-summary-group');
+        section.dataset.stationKind = kind;
         const heading = node('h3');
         const toggle = node('button', 'station-summary-toggle');
-        const panelId = 'station_summary_panel_' + index;
+        const panelId = 'station_summary_panel_' + kind + '_' + index;
         toggle.type = 'button';
         toggle.setAttribute('aria-controls', panelId);
-        toggle.append(node('span', '', 'สถานี: ' + label), node('span', 'station-summary-badge', jobs.length + ' คัน'), node('span', 'station-summary-arrow', '⌄'));
+        toggle.append(node('span', '', (kind === 'secondary' ? 'สถานีรอง: ' : 'สถานี: ') + label), node('span', 'station-summary-badge', jobs.length + ' คัน'), node('span', 'station-summary-arrow', '⌄'));
         heading.append(toggle);
         const panel = node('div', 'station-summary-panel');
         panel.id = panelId;
@@ -118,7 +138,7 @@ const RepairSummary = (() => {
         const count = node('p', 'station-summary-count');
         const more = node('button', 'station-summary-more', 'ดูเพิ่มอีก 20 คัน'); more.type = 'button';
         const board = node('button', 'station-summary-board', 'ดูสถานีนี้ในคิวรถ'); board.type = 'button';
-        board.addEventListener('click', () => showStation(label));
+        board.addEventListener('click', () => showStation(label, kind));
         panel.append(count, list, more, board);
         let sorted, shown = 0;
         function appendPage() {
@@ -158,11 +178,22 @@ const RepairSummary = (() => {
         }
         if (!fragment.childNodes.length) fragment.append(node('p', 'station-summary-empty', 'ไม่มีรถค้างในสถานีสำหรับสาขาที่เลือก'));
         holder.replaceChildren(fragment); updateChart();
+        const secondaryHolder = byId('station_secondary_summary');
+        if (secondaryHolder) {
+            const secondary = buildRepairSecondarySummary(originalRepairJobs, selectedBranchFilter);
+            const content = document.createDocumentFragment();
+            for (const [index, [label]] of repairSecondaryStations.entries()) {
+                if (secondary.get(label).length) content.append(stationSection(label, secondary.get(label), index, 'secondary'));
+                else expanded.delete(label);
+            }
+            if (!content.childNodes.length) content.append(node('p', 'station-summary-empty', 'ไม่มีงานสถานีรองสำหรับสาขาที่เลือก'));
+            secondaryHolder.replaceChildren(content);
+        }
         lastJobs = originalRepairJobs; lastBranch = selectedBranchFilter; lastDay = today; dirty = false;
     }
     function render() { if (!pending && active()) {pending = true; requestAnimationFrame(draw);} }
     function invalidate() {dirty = true; render();}
-    return {render, invalidate, filterValue: job => repairSummaryFilterValue(job, computeHighestStationIFS(job))};
+    return {render, invalidate, filterValue: job => repairSummaryFilterValue(job, computeHighestStationIFS(job)), matchesFilter: (job, values) => matchesRepairStationFilter(job, values, computeHighestStationIFS(job))};
 })();
 function renderPieChartAndList() { RepairSummary.render(); }
-if (typeof module === 'object' && module.exports) module.exports = {repairSummaryStationKey, repairSummaryFilterValue, buildRepairSummary, sortRepairSummaryJobs};
+if (typeof module === 'object' && module.exports) module.exports = {repairSummaryStationKey, repairSummaryFilterValue, matchesRepairStationFilter, buildRepairSummary, buildRepairSecondarySummary, sortRepairSummaryJobs};

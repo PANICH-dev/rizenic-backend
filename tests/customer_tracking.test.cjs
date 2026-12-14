@@ -9,18 +9,19 @@ test('Customer projection excludes private notes, prices, phone and photo links'
 
 test('Repair job status stays in repair phase even with QC, ready flag or recorded completion date',()=>{for(const code of [10,23]){const result=state(job(1,{job_status:code+'.กำลังซ่อม',station_qc:true,station_ready:true,repair_finish_date:'2026-11-26'}));assert.equal(result.phase,'repair');assert.equal(result.label,'กำลังซ่อม · สถานีรอส่งมอบ');}assert.equal(state(job(1,{job_status:'11.รถซ่อมเสร็จรอส่งมอบ',station_qc:true})).phase,'ready');assert.equal(state(job(1,{job_status:'12.ส่งมอบ',station_qc:true})).phase,'delivered');});
 test('Tracking main progress is not masked by specialist checkboxes',()=>{
- const extras={station_mag:true,station_kraj:true,station_film:true,station_pak:true};
- const entries=[['station_kho','ซ่อมตัวถัง'],['station_pou','แต่งผิวตัวถัง'],['station_puan','เตรียมพื้นผิว'],['station_pon','พ่นสีและเคลือบเงา'],['station_prak','ประกอบชิ้นส่วน'],['station_kat','ขัดสี'],['station_qc','ตรวจสอบคุณภาพ'],['station_ready','รอส่งมอบ']];
+ const extras={station_mag:true,station_film:true};
+ const entries=[['station_kho','ซ่อมตัวถัง'],['station_pou','แต่งผิวตัวถัง'],['station_puan','เตรียมพื้นผิว'],['station_pon','พ่นสีและเคลือบเงา'],['station_prak','ประกอบชิ้นส่วน'],['station_kat','ขัดสี'],['station_kraj','กระจก'],['station_qc','ตรวจสอบคุณภาพ'],['station_ready','รอส่งมอบ']];
  const flags={...extras};
  for(const [key,label]of entries){flags[key]=true;const result=state(job(1,{job_status:'10.กำลังซ่อม',...flags}));assert.equal(result.phase,'repair');assert.equal(result.label,'กำลังซ่อม · สถานี'+label);}
  assert.equal(state(job(1,{job_status:'10.กำลังซ่อม',station_film:'false',station_kho:true})).label,'กำลังซ่อม · สถานีซ่อมตัวถัง');
  assert.equal(state(job(1,{job_status:'10.กำลังซ่อม'})).label,'กำลังซ่อม');
  assert.equal(state(job(1,{job_status:'21.พักซ่อม',station_pon:true})).phase,'paused');
 });
-test('Specialist-only tracking remains visible without inventing main work',()=>{
- for(const [key,label]of [['station_mag','ซ่อมแม็ก'],['station_kraj','กระจก'],['station_film','ฟิล์ม'],['station_pak','พักซ่อม']]){
+test('Wheel and film stay in secondary tracking while glass is a main station',()=>{
+ for(const [key,label]of [['station_kraj','กระจก'],['station_pak','พักซ่อม']]){
   assert.equal(state(job(1,{job_status:'10.กำลังซ่อม',[key]:true})).label,'กำลังซ่อม · สถานี'+label);
  }
+ for(const key of ['station_mag','station_film']) assert.equal(state(job(1,{job_status:'10.กำลังซ่อม',[key]:true})).label,'กำลังซ่อม');
  const [visit]=buildTracking([job(1,{job_status:'10.กำลังซ่อม',station_mag:true,station_pon:true})]);
  assert.equal(visit.jobs[0].repairProgress.additional.find(station=>station.key==='station_mag').recorded,true);
  assert.equal(visit.jobs[0].repairProgress.main.find(station=>station.current).key,'station_pon');
@@ -28,4 +29,4 @@ test('Specialist-only tracking remains visible without inventing main work',()=>
 
 test('Completion date alone never advances customer tracking to QC',()=>{for(const date of ['2026-01-01','2027-12-31']){for(const [status,phase]of [['08.นัดหมายแล้วรอเข้าซ่อม','preparing'],['09.จอดรอเข้าซ่อม','arrived'],['10.กำลังซ่อม','repair']])assert.equal(state(job(1,{job_status:status,repair_finish_date:date})).phase,phase);}assert.equal(state(job(1,{job_status:'09.จอดรอเข้าซ่อม',station_qc:true})).phase,'qc');});
 
-test('Repair belt preserves gaps and keeps wheel/glass/film outside main production sequence',()=>{const [visit]=buildTracking([job(1,{job_status:'10.กำลังซ่อม',station_kho:true,station_pon:true,station_mag:true,station_kraj:'false',station_film:true})]);const progress=visit.jobs[0].repairProgress;assert.equal(progress.main.length,8);assert.deepEqual(progress.main.filter(s=>s.recorded).map(s=>s.key),['station_kho','station_pon']);assert.equal(progress.main.find(s=>s.current).key,'station_pon');assert.deepEqual(progress.additional.filter(s=>s.recorded).map(s=>s.key),['station_mag','station_film']);assert(!progress.main.some(s=>['station_mag','station_kraj','station_film'].includes(s.key)));const [empty]=buildTracking([job(2)]);assert.equal(empty.jobs[0].repairProgress.main.some(s=>s.current),false);});
+test('Repair belt preserves gaps with glass before QC and only wheel/film as secondary',()=>{const [visit]=buildTracking([job(1,{job_status:'10.กำลังซ่อม',station_kho:true,station_pon:true,station_mag:true,station_kraj:'false',station_film:true})]);const progress=visit.jobs[0].repairProgress;assert.equal(progress.main.length,9);assert.deepEqual(progress.main.filter(s=>s.recorded).map(s=>s.key),['station_kho','station_pon']);assert.equal(progress.main.find(s=>s.current).key,'station_pon');assert.deepEqual(progress.additional.filter(s=>s.recorded).map(s=>s.key),['station_mag','station_film']);assert(!progress.main.some(s=>['station_mag','station_film'].includes(s.key)));assert.equal(progress.main.findIndex(s=>s.key==='station_kraj')+1,progress.main.findIndex(s=>s.key==='station_qc'));const [empty]=buildTracking([job(2)]);assert.equal(empty.jobs[0].repairProgress.main.some(s=>s.current),false);});

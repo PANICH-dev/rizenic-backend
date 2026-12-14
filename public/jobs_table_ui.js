@@ -470,9 +470,11 @@ function renderTable(data) {
                     let sOpts = safeOptsGlobal; if(!sOpts.includes(`value="${job.job_status||''}"`)) sOpts = `<option value="${job.job_status||''}">${job.job_status||''}</option>` + sOpts; sOpts = sOpts.replace(`value="${job.job_status||''}"`, `value="${job.job_status||''}" selected`); 
                     cellData = `<select onclick="event.stopPropagation()" onchange="fastUpdateJob('${job.id}', 'job_status', this.value)" class="inline-edit-select text-blue-700 font-bold">${sOpts}</select>`; break;
                 
-                case 'calculated_station': 
-                    const stationOptionsHtml = [['งานซ่อมหลัก', stationLevels.filter((_, index) => index < 8 || index === 12)], ['งานเพิ่มเติม / พักซ่อม', stationLevels.slice(8, 12)]].map(([label, levels]) => `<optgroup label="${label}">${levels.map(st => `<option value="${st}" ${job.calculated_station === st ? 'selected' : ''}>${st}</option>`).join('')}</optgroup>`).join('');
+                case 'calculated_station':
+                    const secondaryLabels = [isTrue(job.station_mag) && 'แม็ก', isTrue(job.station_film) && 'ฟิล์ม'].filter(Boolean);
+                    const stationOptionsHtml = [['สถานีหลัก', ['ส่งจ๊อบ', '01.เคาะ', '02.โป๊ว', '03.เตรียมพื้น', '04.พ่นสี', '05.ประกอบ', '06.ขัดสี', '09.กระจก', '07.QC', '11.พักซ่อม', '12.รอส่งมอบ']], ['สถานีรอง', ['08.แม็ก', '10.ฟิล์ม']]].map(([label, levels]) => `<optgroup label="${label}">${levels.map(st => `<option value="${st}" ${job.calculated_station === st ? 'selected' : ''}>${st}</option>`).join('')}</optgroup>`).join('');
                     cellData = `<select onclick="event.stopPropagation()" onchange="fastUpdateStationDropdown('${job.id}', this.value)" class="inline-edit-select text-amber-700 font-bold bg-amber-50">${stationOptionsHtml}</select>`; 
+                    cellData += secondaryLabels.length ? '<div class="px-3 pb-2 text-xs text-slate-500">สถานีรอง: ' + secondaryLabels.join(' • ') + '</div>' : '';
                     break;
                     
                 case 'cost_labor': case 'cost_part': case 'cost_external':

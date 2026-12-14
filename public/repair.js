@@ -333,19 +333,18 @@ function isTrue(val) {
 }
 
 function computeHighestStationIFS(j) {
-    // Specialist checkboxes are independent; show saved main progress first.
+    // Main order: body work, glass, QC, ready. Wheel/film never override it.
+    if (/^21(?:\.|$)/.test(String(j.job_status || '').trim())) return "11.พักซ่อม";
     if(isTrue(j.station_ready)) return "12.รอส่งมอบ";
+    if(isTrue(j.station_pak)) return "11.พักซ่อม";
     if(isTrue(j.station_qc)) return "07.QC";
+    if(isTrue(j.station_kraj)) return "09.กระจก";
     if(isTrue(j.station_kat)) return "06.ขัดสี";
     if(isTrue(j.station_prak)) return "05.ประกอบ";
     if(isTrue(j.station_pon)) return "04.พ่นสี";
     if(isTrue(j.station_puan)) return "03.เตรียมพื้น";
     if(isTrue(j.station_pou)) return "02.โป๊ว";
     if(isTrue(j.station_kho)) return "01.เคาะ";
-    if(isTrue(j.station_pak)) return "11.พักซ่อม";
-    if(isTrue(j.station_film)) return "10.ฟิล์ม";
-    if(isTrue(j.station_kraj)) return "09.กระจก";
-    if(isTrue(j.station_mag)) return "08.แม็ก";
     return "ส่งจ๊อบ";
 }
 
@@ -561,19 +560,19 @@ async function fastUpdateField(id, field, value) {
 async function fastUpdateStationDropdown(id, selectedLevel) {
     const job = originalRepairJobs.find(j => String(j.id) === String(id));
     if (!job) return;
-    const selectedIdx = stationLevels.indexOf(selectedLevel);
-    if (selectedIdx < 0) return;
-    // Additional work is independent: never infer it from a later main station.
-    // Send a partial patch so existing additional-work records remain untouched.
-    const additionalKeys = ['station_mag', 'station_kraj', 'station_film', 'station_pak'];
-    const mainKeys = ['station_kho', 'station_pou', 'station_puan', 'station_pon', 'station_prak', 'station_kat', 'station_qc'];
-    const payload = selectedIdx >= 8 && selectedIdx <= 11
-        ? { [additionalKeys[selectedIdx - 8]]: true, station_ready: false }
-        : Object.fromEntries([
-            ...mainKeys.map((key, index) => [key, selectedIdx >= index + 1]),
-            ['station_ready', selectedIdx === 12]
-        ]);
-    
+    if (!stationLevels.includes(selectedLevel)) return;
+    const secondary = {'08.แม็ก': 'station_mag', '10.ฟิล์ม': 'station_film'};
+    const mainLevels = ['01.เคาะ', '02.โป๊ว', '03.เตรียมพื้น', '04.พ่นสี', '05.ประกอบ', '06.ขัดสี', '09.กระจก', '07.QC', '12.รอส่งมอบ'];
+    const mainKeys = ['station_kho', 'station_pou', 'station_puan', 'station_pon', 'station_prak', 'station_kat', 'station_kraj', 'station_qc', 'station_ready'];
+    let payload;
+    if (secondary[selectedLevel]) payload = {[secondary[selectedLevel]]: true};
+    else if (selectedLevel === '11.พักซ่อม') payload = {station_pak: true, station_ready: false};
+    else {
+        const rank = mainLevels.indexOf(selectedLevel);
+        if (rank < 0 && selectedLevel !== 'ส่งจ๊อบ') return;
+        payload = Object.fromEntries(mainKeys.map((key, index) => [key, index <= rank]));
+    }
+
     try {
         const res = await fetch(`${API_BASE_URL}/api/report/${id}/station`, {
             method: 'PUT', headers: {'Content-Type': 'application/json'}, body: JSON.stringify(payload)
@@ -670,12 +669,14 @@ function renderRepairListTable(data) {
                 case 'sub_part_qty': 
                     cellData = `<div class="text-center font-black text-lg text-amber-600 py-2">${sQty}</div>`; 
                     break;
-                case 'calculated_station': 
+                case 'calculated_station':
+                    const secondaryLabels = [isTrue(j.station_mag) && 'แม็ก', isTrue(j.station_film) && 'ฟิล์ม'].filter(Boolean);
                     const stationOptionsHtml = [
-                        ['งานซ่อมหลัก', stationLevels.filter((_, index) => index < 8 || index === 12)],
-                        ['งานเพิ่มเติม / พักซ่อม', stationLevels.slice(8, 12)]
+                        ['สถานีหลัก', ['ส่งจ๊อบ', '01.เคาะ', '02.โป๊ว', '03.เตรียมพื้น', '04.พ่นสี', '05.ประกอบ', '06.ขัดสี', '09.กระจก', '07.QC', '11.พักซ่อม', '12.รอส่งมอบ']],
+                        ['สถานีรอง', ['08.แม็ก', '10.ฟิล์ม']]
                     ].map(([label, levels]) => `<optgroup label="${label}">${levels.map(st => `<option value="${st}" ${j.calculated_station === st ? 'selected' : ''}>${st}</option>`).join('')}</optgroup>`).join('');
                     cellData = `<div class="px-2 py-1.5"><select onchange="fastUpdateStationDropdown('${j.id}', this.value)" class="inline-edit-select text-amber-700 font-bold bg-amber-50 hover:bg-amber-100 border-amber-300 text-sm">${stationOptionsHtml}</select></div>`; 
+                    cellData += secondaryLabels.length ? '<div class="px-3 pb-2 text-xs text-slate-500">สถานีรอง: ' + secondaryLabels.join(' • ') + '</div>' : '';
                     break;
                 case 'job_status': 
                     let safeOpts = statusOptions.map(st => `<option value="${st}" ${j.job_status === st ? 'selected' : ''}>${st}</option>`).join('');
@@ -1154,9 +1155,11 @@ let subPartsList = [];
 function renderTimelineModal() {
     const container = document.getElementById('timeline_station_container');
     if (!container) return;
+    const mainOrder = ['01', '02', '03', '04', '05', '06', '09', '07', '12'];
     const groups = [
-        ['งานซ่อมหลัก', stationsTimeline.filter(st => !['08', '09', '10', '11'].includes(st.code))],
-        ['งานเพิ่มเติม / พักซ่อม (เลือกเฉพาะที่มีงานจริง)', stationsTimeline.filter(st => ['08', '09', '10', '11'].includes(st.code))]
+        ['สถานีหลัก', mainOrder.map(code => stationsTimeline.find(st => st.code === code))],
+        ['พักซ่อม (สถานีหลัก)', stationsTimeline.filter(st => st.code === '11')],
+        ['สถานีรอง (เลือกเฉพาะที่มีงานจริง)', stationsTimeline.filter(st => ['08', '10'].includes(st.code))]
     ];
     container.innerHTML = groups.map(([title, stations], groupIndex) => `
         <section class="w-full min-w-0">

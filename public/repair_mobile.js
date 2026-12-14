@@ -12,8 +12,7 @@ const RepairMobile = (() => {
     }
     function matches(job) {
         const station = byId('repair_mobile_station')?.value;
-        const currentStation = typeof RepairSummary !== 'undefined' ? RepairSummary.filterValue(job) : job.calculated_station;
-        return !viewport.matches || !station || currentStation === station;
+        return !viewport.matches || !station || (typeof RepairSummary !== 'undefined' ? RepairSummary.matchesFilter(job, [station]) : job.calculated_station === station);
     }
     function reset() {
         if (byId('repair_mobile_search')) byId('repair_mobile_search').value = '';
@@ -32,9 +31,9 @@ const RepairMobile = (() => {
         const collaborators = JobTeam.names(job);
         if (collaborators.length) owners.append(node('span', '', ' | ร่วม: ' + collaborators.join(', ')));
         article.append(owners);
-        const additional = [['station_mag', 'ซ่อมแม็ก'], ['station_kraj', 'กระจก'], ['station_film', 'ฟิล์ม'], ['station_pak', 'พักซ่อม']]
+        const additional = [['station_mag', 'แม็ก'], ['station_film', 'ฟิล์ม']]
             .filter(([key]) => isTrue(job[key])).map(([, label]) => label);
-        if (additional.length) article.append(node('p', 'repair-card-owner', 'งานเพิ่มเติม: ' + additional.join(' · ')));
+        if (additional.length) article.append(node('p', 'repair-card-owner', 'สถานีรอง: ' + additional.join(' · ')));
         const dates = node('div', 'repair-card-dates');
         dates.append(node('p', '', 'เป้าซ่อมเสร็จ: ' + formatThaiDate(job.target_finish_date)), node('p', '', 'นัดส่งมอบ: ' + formatThaiDate(job.delivery_date)));
         article.append(dates);
@@ -107,7 +106,14 @@ const RepairMobile = (() => {
     document.addEventListener('DOMContentLoaded', () => {
         const search = byId('repair_mobile_search');
         if (!search) return;
-        for (const station of stationLevels) byId('repair_mobile_station').append(new Option(station, station));
+        for (const [label, stations] of [
+            ['สถานีหลัก', ['ส่งจ๊อบ', '01.เคาะ', '02.โป๊ว', '03.เตรียมพื้น', '04.พ่นสี', '05.ประกอบ', '06.ขัดสี', '09.กระจก', '07.QC', '11.พักซ่อม', '12.รอส่งมอบ']],
+            ['สถานีรอง', ['08.แม็ก', '10.ฟิล์ม']]
+        ]) {
+            const group = document.createElement('optgroup'); group.label = label;
+            for (const station of stations) group.append(new Option(station, station));
+            byId('repair_mobile_station').append(group);
+        }
         search.addEventListener('input', () => {
             byId('global_search_input').value = search.value;
             clearTimeout(searchTimer);

@@ -30,19 +30,18 @@ const activeProcessStatuses = [
 function isTrue(val) { return val === 'TRUE' || val === '1' || val === true || val === 1; }
 
 function computeHighestStationIFS(j) {
-    // Specialist checkboxes are independent; show saved main progress first.
+    // Main order: body work, glass, QC, ready. Wheel/film never override it.
+    if (/^21(?:\.|$)/.test(String(j.job_status || '').trim())) return "12.พักซ่อม";
     if(isTrue(j.station_ready)) return "13.รอส่งมอบ";
+    if(isTrue(j.station_pak)) return "12.พักซ่อม";
     if(isTrue(j.station_qc)) return "08.เก็บงาน";
+    if(isTrue(j.station_kraj)) return "10.กระจก";
     if(isTrue(j.station_kat)) return "06.ขัดสี";
     if(isTrue(j.station_prak)) return "05.ประกอบ";
     if(isTrue(j.station_pon)) return "04.พ่นสี";
     if(isTrue(j.station_puan)) return "03.เตรียมพื้น";
     if(isTrue(j.station_pou)) return "02.โป๊ว";
     if(isTrue(j.station_kho)) return "01.เคาะ";
-    if(isTrue(j.station_pak)) return "12.พักซ่อม";
-    if(isTrue(j.station_film)) return "11.ฟิล์ม";
-    if(isTrue(j.station_kraj)) return "10.กระจก";
-    if(isTrue(j.station_mag)) return "09.ซ่อมแม็ก";
     return "รอรับรถ";
 }
 
