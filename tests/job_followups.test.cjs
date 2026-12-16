@@ -1,6 +1,15 @@
 const test=require('node:test'),assert=require('node:assert/strict');const s=require('../services/job_followups');
 const creator={employee_id:'1',branch_name:'Nawamin',employee_role:'ช่าง'},owner={employee_id:'2',branch_name:'นวมินทร์',employee_role:'SA'},other={employee_id:'3',branch_name:'Nawamin',employee_role:'SA'},rangsit={employee_id:'2',branch_name:'Rangsit',employee_role:'SA'},manager={employee_id:'9',branch_name:'Rangsit',employee_role:'Manager'},row={id:'1',branch:'navamin',created_by:'1',assignee_id:'2',status:'open',version:1,job_id:'10'};
 test('Only participants in the branch and managers can read; only creator or manager reviews',()=>{assert(s.canView(creator,row));assert(s.canView(owner,row));assert(!s.canView(other,row));assert(!s.canView(rangsit,row));assert(s.canView(manager,row));assert(s.canReview(creator,row));assert(!s.canReview(owner,row));assert(s.canReview(manager,row));});
+
+test('Manager and BA can view all job issues across branches but not unrelated internal chats',()=>{
+ for(const role of ['Manager','BA']){
+  const employee={employee_id:'99',employee_role:role,branch_name:'Rangsit'};
+  for(const branch of ['navamin','rangsit']) assert.equal(s.canView(employee,{...row,branch}),true);
+  assert.equal(s.canView(employee,{...row,job_reference:'INTERNAL'}),false);
+  assert.equal(s.canView(employee,{...row,job_reference:'INTERNAL',assignee_id:'99'}),true);
+ }
+});
 test('Acknowledgment and replies never close a case; only submitted work can be reviewed',()=>{assert.equal(s.actionStatus(owner,row,'acknowledge'),'in_progress');assert.equal(s.actionStatus(owner,row,'reply'),'open');assert.equal(s.actionStatus(owner,row,'submit'),'review');assert.throws(()=>s.actionStatus(owner,{...row,status:'review'},'close'),e=>e.status===403);assert.equal(s.actionStatus(creator,row,'close'),'closed');assert.equal(s.actionStatus(creator,{...row,status:'review'},'return'),'in_progress');assert.equal(s.actionStatus(creator,{...row,status:'review'},'close'),'closed');assert.equal(s.actionStatus(manager,{...row,status:'review'},'close'),'closed');assert.throws(()=>s.actionStatus(creator,row,'submit'),e=>e.status===403);assert.throws(()=>s.actionStatus(owner,{...row,status:'closed'},'reply'),e=>e.status===409);});
 test('Completed or removed job does not control case state',()=>{for(const status of ['12.ส่งมอบ','13.วางบิลประกัน','19.ออกบิลแล้ว'])assert.equal(s.actionStatus(owner,{...row,job_id:null,job_status:status},'reply'),'open');});
 test('Validate identifiers, dates and text; keep text inert for escaped frontend rendering',()=>{assert.throws(()=>s.id('1 OR 1=1'));assert.throws(()=>s.due('2026-02-30'));assert.throws(()=>s.text(' ',200,'title'));assert.equal(s.due('2026-12-02'),'2026-12-02');assert.equal(s.text('<script>x</script>',100,'title'),'<script>x</script>');});
