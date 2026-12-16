@@ -5,6 +5,7 @@ const {resolveAssignment,saveAssignment}=require('../services/sa_assignment');
 const express = require('express');
 const router = express.Router();
 const pool = require('../config/db');
+router.use(require('./order_search'));
 const {withBooking,quotaTransaction,loadBooking,validateQuota,quotaError}=require('../services/quota');
 const { google } = require('googleapis');
 

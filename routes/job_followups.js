@@ -3,8 +3,8 @@ const {employeeFor}=require('../services/tracking_context');
 const {branchKey,isManager}=require('../services/line_channels');
 const service=require('../services/job_followups');
 const router=express.Router();
-const names=`f.*,creator.employee_name AS creator_name,assigned.employee_name AS assignee_name`;
-const joins=` FROM public.job_followups f LEFT JOIN public.rizenicemployeemaster creator ON creator.employee_id::text=f.created_by LEFT JOIN public.rizenicemployeemaster assigned ON assigned.employee_id::text=f.assignee_id`;
+const names=`f.*,creator.employee_name AS creator_name,assigned.employee_name AS assignee_name,closer.employee_name AS closed_by_name`;
+const joins=` FROM public.job_followups f LEFT JOIN public.rizenicemployeemaster creator ON creator.employee_id::text=f.created_by LEFT JOIN public.rizenicemployeemaster assigned ON assigned.employee_id::text=f.assignee_id LEFT JOIN public.rizenicemployeemaster closer ON closer.employee_id::text=f.closed_by`;
 function error(res,e){res.status(['42P01','42703'].includes(e.code)?503:e.status||500).json({error:['42P01','42703'].includes(e.code)?'กรุณารัน migrations/20261202_job_followups.sql ใน Neon ก่อนใช้งาน':e.status?e.message:'ดำเนินการไม่สำเร็จ กรุณาลองใหม่'});}
 function scope(employee,args,alias='f'){
  args.push(String(employee.employee_id));const actor='$'+args.length,participants='('+alias+'.created_by='+actor+' OR '+alias+'.assignee_id='+actor+')';
