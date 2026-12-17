@@ -5,6 +5,7 @@ const pool = require('../config/db');
 const https = require('https');
 const {lockQuota,loadBooking,validateQuota,booking}=require('../services/quota');
 const {getSAReport,validDay,bangkokDay}=require('../services/sa_activity');
+const {buildFlexMessages,validateSummary}=require('../services/line_report_flex');
 
 router.post('/sync-dynamic', async (req, res) => {
     const { tableName, primaryKey, data } = req.body;
@@ -71,19 +72,36 @@ router.post('/user-preferences', async (req, res) => {
   } catch (error) { res.status(500).json({ error: error.message }); }
 });
 
+async function prepareLineReport(body){
+ const {branch,message}=body;
+ if(body.report_format==='flex'){
+  const date=body.report_date||bangkokDay();
+  if(!validDay(date)||!['Nawamin','Navamin','Rangsit'].includes(branch))throw Object.assign(Error('วันที่หรือสาขารายงานไม่ถูกต้อง'),{status:400});
+  validateSummary(body.report_summary);
+  const report=await getSAReport(pool,date,branch);
+  return {messages:buildFlexMessages(body.report_summary,report),report};
+ }
+ if(typeof message!=='string'||!message.trim())throw Object.assign(Error('ไม่มีข้อความให้ส่ง'),{status:400});
+ const messages=[{type:'text',text:message}];let report;
+ if(body.include_sa_report===true){
+  const date=body.report_date||bangkokDay();
+  if(!validDay(date)||!['Nawamin','Navamin','Rangsit'].includes(branch))throw Object.assign(Error('วันที่หรือสาขารายงาน SA ไม่ถูกต้อง'),{status:400});
+  report=await getSAReport(pool,date,branch);messages.push({type:'text',text:report.message});
+ }
+ if(messages.some(item=>item.text.length>5000))throw Object.assign(Error('ข้อความยาวเกิน 5,000 ตัวอักษร กรุณาลดช่วงรายงาน'),{status:400});
+ return {messages,report};
+}
+router.post('/line-report-preview',async(req,res)=>{
+ res.set('Cache-Control','no-store');
+ try{if(req.body.report_format!=='flex')return res.status(400).json({error:'กรุณาระบุรายงานแบบการ์ด'});const {messages,report}=await prepareLineReport(req.body);res.json({messages,pending:report.pending});}
+ catch(error){res.status(error.status||500).json({error:error.status?error.message:'สร้างตัวอย่างรายงานไม่สำเร็จ กรุณาลองใหม่'});}
+});
+
 router.post('/send-line-notify', async (req, res) => {
   try {
-    const { branch, message } = req.body;
-    if (!message) return res.status(400).json({ error: "ไม่มีข้อความให้ส่ง" });
-    if(typeof message!=='string')return res.status(400).json({error:'รูปแบบข้อความไม่ถูกต้อง'});
-    const messages=[message];
-    if(req.body.include_sa_report===true){
-      const date=req.body.report_date||bangkokDay();
-      if(!validDay(date)||!['Nawamin','Navamin','Rangsit'].includes(branch))return res.status(400).json({error:'วันที่หรือสาขารายงาน SA ไม่ถูกต้อง'});
-      const report=await getSAReport(pool,date,branch);messages.push(report.message);
-    }
-    if(messages.some(text=>text.length>5000))return res.status(400).json({error:'ข้อความยาวเกิน 5,000 ตัวอักษร กรุณาลดช่วงรายงาน'});
-    if(process.env.VERCEL_ENV==='preview')return res.status(409).json({error:'เวอร์ชันทดสอบดูตัวอย่างข้อความได้ แต่ยังไม่ส่งเข้ากลุ่ม LINE จริง'});
+    if(process.env.VERCEL_ENV==='preview')return res.status(409).json({error:'เวอร์ชันทดสอบดูตัวอย่างได้ แต่ยังไม่ส่งเข้ากลุ่ม LINE จริง'});
+    const {branch}=req.body;
+    const {messages}=await prepareLineReport(req.body);
     let targetToken = "", targetGroup = "";
     if (branch === 'Rangsit' || branch === 'สาขารังสิต') {
         targetToken = "uWGDH1BPHvILvBn7Hyeimv20W8ITfbUpGV2jfy1ujMUjvFxceSEtpM50S9vAcJmy05ybn6g/wHspfuTbfUuAI5UCB2RkifntfIeOT9EOo09FfQel63guAJgMs8zhAbbP0dq8fMENKirsWXoFzYMaXgdB04t89/1O/w1cDnyilFU=";
@@ -93,7 +111,7 @@ router.post('/send-line-notify', async (req, res) => {
         targetGroup = "C61a43306f4630b569fe423165db923f8";
     } else { return res.status(400).json({ error: `ไม่พบสาขา: ${branch}` }); }
 
-    const postData = JSON.stringify({ to: targetGroup, messages: messages.map(text=>({type:"text",text})) });
+    const postData = JSON.stringify({ to: targetGroup, messages });
     const options = { hostname: 'api.line.me', path: '/v2/bot/message/push', method: 'POST', headers: { 'Content-Type': 'application/json', 'Authorization': `Bearer ${targetToken}`, 'Content-Length': Buffer.byteLength(postData) } };
     const request = https.request(options, (response) => {
       let data = '';
@@ -105,7 +123,7 @@ router.post('/send-line-notify', async (req, res) => {
     });
     request.on('error', (error) => { res.status(500).json({ error: error.message }); });
     request.write(postData); request.end();
-  } catch (error) { res.status(500).json({ error: error.message }); }
+  } catch (error) { res.status(error.status||500).json({ error: error.message }); }
 });
 
 module.exports = router;

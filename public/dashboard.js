@@ -381,21 +381,12 @@ function renderStationSummary(jobs) {
 // =====================================
 // 📱 LINE MESSAGING API REPORT SYSTEM (ยิงผ่าน Backend API 100%)
 // =====================================
-async function sendReportToLine(branchName) {
-    const btnId = `btnSendLine_${branchName}`;
-    const btn = document.getElementById(btnId);
-    const originalHtml = btn ? btn.innerHTML : '';
-
-    if(btn) {
-        btn.innerHTML = '<i class="fa-solid fa-circle-notch fa-spin text-base"></i> กำลังส่ง...';
-        btn.disabled = true;
-    }
-
-    try {
-        if (renderDailyReport() === false) return;
+function buildDashboardLineReport(branchName) {
+        if (renderDailyReport() === false) return null;
         const start = document.getElementById('report_start_date')?.value || getFirstDayOfMonth();
         const end = document.getElementById('report_end_date')?.value || getLastDayOfMonth();
 
+        const reportSummary={date:new Date(Date.now()+7*3600000).toISOString().slice(0,10),start,end,customers:[],work:[],finance:[]};
         // 🎯 ดึงข้อมูลเฉพาะสาขาที่กดส่ง
         const branchJobs = allJobs.filter(j => isSameBranch(j.branch_name, branchName));
 
@@ -417,23 +408,40 @@ async function sendReportToLine(branchName) {
             ];
             customerItems.forEach(item => {
                 const count = branchJobs.filter(item.filter).length;
-                if(count > 0) msg += `${item.icon} ${item.label}: ${count}\n`;
+                if(count > 0) { msg += `${item.icon} ${item.label}: ${count}\n`; reportSummary.customers.push({label:item.label,count}); }
             });
             msg += `\n`;
 
             msg += `🛠️ สถานะงานซ่อม\n`;
             window.currentReportDef.workStatus.forEach(item => {
                 const count = branchJobs.filter(item.filter).length;
-                if(count > 0) msg += `${item.icon} ${item.label}: ${count}\n`;
+                if(count > 0) { msg += `${item.icon} ${item.label}: ${count}\n`; reportSummary.work.push({label:item.label,count}); }
             });
             msg += `\n`;
 
             msg += `💵 การเงิน & ออกบิล\n`;
             window.currentReportDef.finance.forEach(item => {
                 const count = branchJobs.filter(item.filter).length;
-                if(count > 0) msg += `${item.icon} ${item.label}: ${count}\n`;
+                if(count > 0) { msg += `${item.icon} ${item.label}: ${count}\n`; reportSummary.finance.push({label:item.label,count}); }
             });
         }
+
+        return {branch:branchName,message:msg.trim(),include_sa_report:true,report_format:'flex',report_summary:reportSummary,report_date:document.getElementById('sa_report_date')?.value||new Date(Date.now()+7*3600000).toISOString().slice(0,10)};
+}
+
+async function sendReportToLine(branchName) {
+    const btnId = `btnSendLine_${branchName}`;
+    const btn = document.getElementById(btnId);
+    const originalHtml = btn ? btn.innerHTML : '';
+
+    if(btn) {
+        btn.innerHTML = '<i class="fa-solid fa-circle-notch fa-spin text-base"></i> กำลังส่ง...';
+        btn.disabled = true;
+    }
+
+    try {
+        const payload=buildDashboardLineReport(branchName);
+        if(!payload)return;
 
         // 🚀 3. ยิงข้อความไปที่ Backend ของเรา (app.js) ตรงๆ 100%
         const res = await fetch(`${API_BASE_URL}/api/send-line-notify`, {
@@ -441,12 +449,7 @@ async function sendReportToLine(branchName) {
             headers: {
                 'Content-Type': 'application/json'
             },
-            body: JSON.stringify({
-                branch: branchName,
-                message: msg.trim(),
-                include_sa_report: true,
-                report_date: document.getElementById('sa_report_date')?.value || new Date(Date.now()+7*3600000).toISOString().slice(0,10)
-            })
+            body: JSON.stringify(payload)
         });
 
         if(res.ok) {

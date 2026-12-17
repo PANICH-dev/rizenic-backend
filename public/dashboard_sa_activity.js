@@ -3,8 +3,8 @@
  window.previewSAReport=async()=>{
   const request=++sequence,date=document.getElementById('sa_report_date').value,branch=document.getElementById('sa_report_branch').value;
   const output=document.getElementById('sa_report_preview');document.getElementById('sa_pending_jobs').replaceChildren();output.textContent='กำลังโหลดผลงาน SA...';
-  try{const response=await fetch('/api/sa-performance?'+new URLSearchParams({date,branch}),{cache:'no-store'});const result=await response.json();if(!response.ok)throw Error(result.error||'โหลดรายงานไม่สำเร็จ');if(request===sequence){
-   output.textContent=result.message;
+  try{const payload=buildDashboardLineReport(branch);if(!payload)throw Error('กรุณารอข้อมูลแดชบอร์ดโหลดให้ครบก่อน');payload.report_date=date;const response=await fetch('/api/line-report-preview',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(payload),cache:'no-store'});const result=await response.json();if(!response.ok)throw Error(result.error||'โหลดรายงานไม่สำเร็จ');if(request===sequence){
+   LineFlexPreview.render(output,result.messages);
    const details=document.getElementById('sa_pending_jobs');details.replaceChildren();
    if(result.pending?.length){
     const title=document.createElement('h4');title.textContent='รถรอเสนอประกันค้างทั้งหมด — ไม่จำกัดเดือน';title.className='font-bold my-3';details.append(title);

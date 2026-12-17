@@ -94,6 +94,7 @@ function buildVehicleReport(jobs,date,branch){
 function formatSAReport(report){
  return report.branch==='Nawamin'?formatNawaminReport(report):formatRangsitReport(report);
 }
+function visibleReportPeople(report){return report.branch==='Nawamin'?report.people.filter(p=>p.work_statuses?.some(state=>[3,6].includes(state.code)&&state.count>0)||p.pending>0||p.insurance.today>0||['received','arrival','delivery'].some(key=>p[key].today>0||p[key].month>0)):report.people.filter(personHasData);}
 function approvalWaitLines(p){
  const counts=p.approval_waiting||{};
  return [['within_three_days','ภายใน 3 วัน'],['over_three_days','รออนุมัติเกิน 3 วัน'],['missing_checkin','ยังไม่ระบุวันที่นำเสนอประกัน']]
@@ -180,4 +181,4 @@ const REPORT_SQL=`WITH jobs AS (
 ) SELECT jobs.*,COALESCE(o.parts_order_count,0) AS parts_order_count,COALESCE(o.parts_pending_count,0) AS parts_pending_count
  FROM jobs LEFT JOIN order_totals o ON o.job_id=jobs.id::text WHERE $1::date IS NOT NULL`;
 async function getSAReport(pool,date,branch){if(branch==='Navamin')branch='Nawamin';const result=await pool.query(REPORT_SQL,[date,branch]);return buildVehicleReport(result.rows,date,branch);}
-module.exports={validDay,bangkokDay,buildVehicleReport,groupVehicleVisits,formatSAReport,getSAReport,REPORT_SQL,DELIVERED,ARRIVED};
+module.exports={visibleReportPeople,validDay,bangkokDay,buildVehicleReport,groupVehicleVisits,formatSAReport,getSAReport,REPORT_SQL,DELIVERED,ARRIVED};
