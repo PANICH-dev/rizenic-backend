@@ -3,6 +3,7 @@ const express = require('express');
 const router = express.Router();
 const pool = require('../config/db');
 const https = require('https');
+const {resolveGroup}=require('../services/line_group');
 const {lockQuota,loadBooking,validateQuota,booking}=require('../services/quota');
 const {getSAReport,validDay,bangkokDay}=require('../services/sa_activity');
 const {buildFlexMessages,validateSummary}=require('../services/line_report_flex');
@@ -102,14 +103,7 @@ router.post('/send-line-notify', async (req, res) => {
     if(process.env.VERCEL_ENV==='preview')return res.status(409).json({error:'เวอร์ชันทดสอบดูตัวอย่างได้ แต่ยังไม่ส่งเข้ากลุ่ม LINE จริง'});
     const {branch}=req.body;
     const {messages}=await prepareLineReport(req.body);
-    let targetToken = "", targetGroup = "";
-    if (branch === 'Rangsit' || branch === 'สาขารังสิต') {
-        targetToken = "uWGDH1BPHvILvBn7Hyeimv20W8ITfbUpGV2jfy1ujMUjvFxceSEtpM50S9vAcJmy05ybn6g/wHspfuTbfUuAI5UCB2RkifntfIeOT9EOo09FfQel63guAJgMs8zhAbbP0dq8fMENKirsWXoFzYMaXgdB04t89/1O/w1cDnyilFU=";
-        targetGroup = "C762221d8214dd72b5469f74879c19bec";
-    } else if (branch === 'Nawamin' || branch === 'Navamin' || branch === 'สาขานวมินทร์') {
-        targetToken = "5+CtgK2jCINRJW0Ddz/18TrLbE1hq68iVdOyZTvgwYeQWA2okMHoFfPYUK4MlKMf1Y+JqSn4Bodqk7i0DThvO+DTOmwzsyiNxwGqTctqo/QJBlbdYsb97BF981TiVnNO6ufvV6767mS0qkzJWGKgegdB04t89/1O/w1cDnyilFU=";
-        targetGroup = "C61a43306f4630b569fe423165db923f8";
-    } else { return res.status(400).json({ error: `ไม่พบสาขา: ${branch}` }); }
+    const {token:targetToken,group:targetGroup}=resolveGroup(branch);
 
     const postData = JSON.stringify({ to: targetGroup, messages });
     const options = { hostname: 'api.line.me', path: '/v2/bot/message/push', method: 'POST', headers: { 'Content-Type': 'application/json', 'Authorization': `Bearer ${targetToken}`, 'Content-Length': Buffer.byteLength(postData) } };

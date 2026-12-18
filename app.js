@@ -24,6 +24,8 @@ app.use(express.static(path.join(__dirname, 'public'), {
 
 // 🌟 Import API 5 หมวดหมู่ที่แยกไว้มาต่อเข้ากับแอป 🌟
 app.use('/api', require('./routes/auth'));
+app.use('/api', require('./routes/staff_home'));
+app.use('/api', require('./routes/repair_ready'));
 app.use('/api', require('./routes/tracking'));
 app.use('/api', require('./routes/job_followups'));
 app.use('/api', require('./routes/maintenance'));

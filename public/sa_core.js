@@ -136,7 +136,7 @@ async function handleLogin(e) {
             const defaultAccess = 'dashboard,jobs,jobs_table,repair,parts,finance,admin,audit,history,index';
             sessionStorage.setItem('accessible_pages', emp.accessible_pages || defaultAccess);
 
-            enterApp(); 
+            if(window.StaffPortal)StaffPortal.afterLogin();else enterApp();
         } else {
             alert('❌ ' + (data.error || 'เข้าสู่ระบบไม่สำเร็จ'));
         }
