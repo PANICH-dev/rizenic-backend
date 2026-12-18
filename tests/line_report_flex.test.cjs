@@ -15,7 +15,7 @@ test('Two card sets retain overview numbers, SA daily/monthly values and approva
 });
 test('Overview table and individual cards omit wholly empty SA while retaining pending-only staff',()=>{
  const report=buildVehicleReport([{...base,sa_owner:'Pending',contact_date:null,insurance_checkin_at:null,arrival_checkin_at:null,job_status:'02.รอเสนอประกัน'},{...base,id:2,car_plate:'EMPTY',sa_owner:'Empty',job_status:'12.ส่งมอบ',contact_date:null,insurance_checkin_at:null,arrival_checkin_at:null,arrived_date:null}],'2026-12-16','Nawamin');
- const output=buildFlexMessages(summary,report),all=texts(output);assert(all.includes('Pending'));assert(!all.includes('Empty'));assert(all.includes('รอเสนอประกัน'));
+ const output=buildFlexMessages(summary,report),all=texts(output);assert(all.includes('Pending'));assert(!all.includes('Empty'));assert(all.includes('รอเสนอ'));
 });
 test('More than 12 cards and Thai byte budgets split into bounded carousels without dropping cards',()=>{
  const cards=Array.from({length:27},(_,i)=>({type:'bubble',size:'mega',body:{type:'box',layout:'vertical',contents:[{type:'text',text:'ท'.repeat(3000)+i,wrap:true}]}}));
@@ -29,3 +29,17 @@ test('Invalid overview dates or counts fail before sending; many SA keep every n
  for(let i=0;i<20;i++)assert(all.includes('SA '+i));assert(messages.length<=5);assert(messages.slice(1).every(m=>m.contents.contents.length<=12));
 });
 module.exports={summary,texts};
+test('Both branches render identical full SA bodies, with distinct overdue colors before pending details',()=>{
+ const jobs=[{...base,arrival_checkin_at:null,insurance_checkin_at:null,arrived_date:'2026-12-10',target_finish_date:'2026-12-11',delivery_date:'2026-12-12',job_status:'08.นัดหมายแล้วรอเข้าซ่อม'}];
+ const north=buildFlexMessages(summary,buildVehicleReport(jobs,'2026-12-16','Nawamin')),south=buildFlexMessages(summary,buildVehicleReport(jobs,'2026-12-16','Rangsit'));
+ assert.deepEqual(north[1].contents.contents.map(c=>c.body),south[1].contents.contents.map(c=>c.body));
+ const body=JSON.stringify(north[1].contents.contents[1].body);for(const color of ['#B45309','#B42318','#6941C6'])assert(body.includes(color));assert(body.indexOf('OVERDUE')<body.indexOf('งานค้าง ณ ปัจจุบัน'));assert(body.includes('นัดแล้วรอเข้า'));assert(body.includes('งานในมือ'));
+});
+test('Entirely zero sales staff do not appear in either overview or detail; monthly-only and pending-only staff remain',()=>{
+ const blank={sa:'ฝ่ายขายเก่า',received:{today:0,month:0},insurance:{today:0,month:0},arrival:{today:0,month:0},delivery:{today:0,month:0},in_hand:0,pending:0,overdue:0,overdue_arrival:0,overdue_delivery:0,work_statuses:[],sources:[]};
+ for(const branch of ['Nawamin','Rangsit']){
+  const report={branch,date:'2026-12-16',month_start:'2026-12-01',people:[blank,{...blank,sa:'Monthly',received:{today:0,month:2}},{...blank,sa:'Pending',in_hand:1,work_statuses:[{code:7,label:'รอนัดซ่อม',count:1}]}]};
+  const all=texts(buildFlexMessages(summary,report));assert(!all.includes('ฝ่ายขายเก่า'));assert(all.includes('Monthly'));assert(all.includes('Pending'));
+  assert.equal(buildFlexMessages(summary,{...report,people:[blank]}).length,1);
+ }
+});
