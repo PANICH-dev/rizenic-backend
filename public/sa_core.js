@@ -6,6 +6,10 @@ let currentEditingJob = null;
 let repairBodyPartsList = { main: [], sub: [] };
 let selectedBodyParts = { main: [], sub: [] };
 
+function getJobBranchForSave() {
+    return (document.getElementById('sa_report_id')?.value ? currentEditingJob?.branch_name : null) || sessionStorage.getItem('emp_branch') || 'สำนักงานใหญ่';
+}
+
 document.addEventListener('DOMContentLoaded', () => {
     if(sessionStorage.getItem('isLoggedIn') !== 'true') {
         const loginScr = document.getElementById('login-screen');
@@ -664,7 +668,7 @@ async function submitSaForm(event) {
 
     const modelYear = document.getElementById('model_year')?.value.trim() || '';
     if (modelYear && !/^[0-9]{4}$/.test(modelYear)) { alert('กรุณาระบุปีรถเป็นตัวเลข 4 หลัก'); return; }
-    const branchName = sessionStorage.getItem('emp_branch') || 'สำนักงานใหญ่';
+    const branchName = getJobBranchForSave();
     const arrivedDate = document.getElementById('arrived_date')?.value || '';
     const targetFinishDate = document.getElementById('target_finish_date')?.value || '';
     const deliveryDate = document.getElementById('delivery_date')?.value || '';

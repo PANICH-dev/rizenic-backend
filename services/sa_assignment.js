@@ -1,8 +1,9 @@
 const fail=message=>Object.assign(new Error(message),{status:400});
+const BranchIdentity=require('../public/branch_identity');
 async function resolveAssignment(client,d){
  if(!Object.hasOwn(d,'sa_owner_employee_id')&&!Object.hasOwn(d,'sa_owner')&&!Object.hasOwn(d,'sa_collaborator_employee_ids'))return null;
  const rows=(await client.query('SELECT employee_id::text AS employee_id,employee_name,employee_role,branch_name,is_active FROM rizenicemployeemaster WHERE is_active=true')).rows;
- const available=rows.filter(e=>e.branch_name===(d.branch_name||'สำนักงานใหญ่')&&String(e.employee_role||'').toUpperCase().split(/[^A-Z0-9]+/).includes('SA'));
+ const available=rows.filter(e=>e.is_active===true&&BranchIdentity.same(e.branch_name,d.branch_name||'สำนักงานใหญ่')&&String(e.employee_role||'').toUpperCase().split(/[^A-Z0-9]+/).includes('SA'));
  const explicit=Object.hasOwn(d,'sa_owner_employee_id');
  const matches=available.filter(e=>explicit?typeof d.sa_owner_employee_id==='string'&&String(e.employee_id)===d.sa_owner_employee_id:e.employee_name===d.sa_owner);
  if(matches.length!==1)throw fail('กรุณาเลือก SA หลักจากรายชื่อที่เปิดใช้งานของสาขา');
