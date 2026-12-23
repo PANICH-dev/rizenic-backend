@@ -55,11 +55,7 @@ function getFirstDayOfMonth(){return JobTeam.today().slice(0,7)+'-01';}
 function getLastDayOfMonth(){const [year,month]=JobTeam.today().split('-').map(Number);return JobTeam.today().slice(0,7)+'-'+new Date(Date.UTC(year,month,0)).getUTCDate();}
 
 function isDateInRange(dateStr, start, end) {
-    if(!dateStr || String(dateStr).trim() === '') return false;
-    const dStr = String(dateStr).split('T')[0];
-    if(start && dStr < start) return false;
-    if(end && dStr > end) return false;
-    return true;
+    return DashboardRules.range(dateStr,start,end);
 }
 
 function closeModal(modalId) {
@@ -73,25 +69,9 @@ function logout() {
 }
 
 function computeHighestStationIFS(j) {
-    if(!j) return "รอรับรถ";
-    // Main order: body work, glass, QC, ready. Wheel/film never override it.
-    if (/^21(?:\.|$)/.test(String(j.job_status || '').trim())) return "12.พักซ่อม";
-    if(isTrue(j.station_ready)) return "13.รอส่งมอบ";
-    if(isTrue(j.station_pak)) return "12.พักซ่อม";
-    if(isTrue(j.station_qc)) return "08.เก็บงาน";
-    if(isTrue(j.station_kraj)) return "10.กระจก";
-    if(isTrue(j.station_kat)) return "06.ขัดสี";
-    if(isTrue(j.station_prak)) return "05.ประกอบ";
-    if(isTrue(j.station_pon)) return "04.พ่นสี";
-    if(isTrue(j.station_puan)) return "03.เตรียมพื้น";
-    if(isTrue(j.station_pou)) return "02.โป๊ว";
-    if(isTrue(j.station_kho)) return "01.เคาะ";
-    return "รอรับรถ";
+    return DashboardRules.station(j||{});
 }
 
-// =====================================
-// 3. INIT & DATA FETCHING
-// =====================================
 document.addEventListener('DOMContentLoaded', () => {
     if(sessionStorage.getItem('isLoggedIn') !== 'true') {
         window.location.href = 'index.html'; return;
@@ -168,7 +148,7 @@ async function fetchDashboardData() {
     dashboardLoading = true;
     setDashboardStatus('กำลังอัปเดตข้อมูล…');
     const names = ['ใบงาน', 'อะไหล่', 'สถานะ', 'โควต้า'];
-    const urls = ['reports', 'part-orders', 'statuses', 'quotas'];
+    const urls = ['reports?fields=table', 'part-orders?fields=dashboard', 'statuses', 'quotas'];
     const results = await Promise.allSettled(urls.map(async name => {
         const res = await fetch(API_BASE_URL + '/api/' + name, { signal, cache: 'no-store' });
         if (!res.ok) throw new Error('HTTP ' + res.status);
@@ -294,7 +274,7 @@ function applyFilters() {
 // 🎯 กล่อง ERP: เรียงลำดับตามที่กำหนด (01 - 23)
 function renderERPStatuses(jobs) {
     const statusCounts = {};
-    jobs.forEach(job => {
+    DashboardRules.statusRows(jobs).forEach(job => {
         const st = job.job_status || "ไม่ระบุสถานะ";
         statusCounts[st] = (statusCounts[st] || 0) + 1;
     });
@@ -344,7 +324,7 @@ function renderERPStatuses(jobs) {
 
         return `
         <div data-status="${escapeDashboardHtml(st)}" onclick="openERPStatusModal(encodeURIComponent(this.dataset.status))" class="${bgClass} border shadow-sm rounded-lg p-3 flex flex-col justify-between hover:shadow-md transition cursor-pointer transform hover:-translate-y-1">
-            <span class="text-[10px] sm:text-xs font-bold text-slate-600 truncate mb-2" title="${st}">${cleanStatus}</span>
+            <span class="text-[10px] sm:text-xs font-bold text-slate-600 truncate mb-2" title="${escapeDashboardHtml(st)}">${escapeDashboardHtml(cleanStatus)}</span>
             <div class="flex justify-between items-end">
                 <i class="fa-solid fa-car-side ${iconClass} text-lg"></i>
                 <span class="text-xl sm:text-2xl font-black ${textClass} leading-none ${pulse}">${count}</span>
@@ -353,40 +333,15 @@ function renderERPStatuses(jobs) {
     }).join('');
 }
 
-function renderStationSummary(jobs) {
-    const repairingJobs = jobs.filter(job => (job.job_status || '').includes('กำลังซ่อม'));
-    const stationCounts = {
-        '01.เคาะ': 0, '02.โป๊ว': 0, '03.เตรียมพื้น': 0, '04.พ่นสี': 0,
-        '05.ประกอบ': 0, '06.ขัดสี': 0, '08.เก็บงาน': 0, '09.ซ่อมแม็ก': 0,
-        '10.กระจก': 0, '11.ฟิล์ม': 0, '12.พักซ่อม': 0, '13.รอส่งมอบ': 0
-    };
+function renderStationSummary(jobs){const rows=DashboardRules.stationRows(jobs),container=document.getElementById('station_list_container');if(!container)return;const counts=new Map();for(const j of rows){const st=DashboardRules.station(j);counts.set(st,(counts.get(st)||0)+1);}container.innerHTML=DashboardRules.stationNames.filter(name=>counts.has(name)).map(name=>'<button type="button" class="flex justify-between w-full bg-slate-50 border rounded-lg p-2 text-xs" data-dashboard-station="'+escapeDashboardHtml(name)+'"><span>'+escapeDashboardHtml(name)+'</span><strong>'+counts.get(name)+' คัน</strong></button>').join('')||'<p class="text-slate-500 text-sm">ไม่มีรถในสถานี</p>';container.querySelectorAll('[data-dashboard-station]').forEach(button=>button.onclick=()=>openMechanicModal(button.dataset.dashboardStation));}
 
-    repairingJobs.forEach(job => {
-        const st = job.calculated_station || '';
-        if (stationCounts[st] !== undefined) stationCounts[st]++;
-    });
-
-    for (const [station, count] of Object.entries(stationCounts)) {
-        const stationIds = { '08.เก็บงาน': '07', '09.ซ่อมแม็ก': '08', '10.กระจก': '09', '11.ฟิล์ม': '10', '12.พักซ่อม': '11', '13.รอส่งมอบ': '12' };
-        const prefix = stationIds[station] || station.substring(0, 2);
-        const el = document.getElementById(`stat_${prefix}`);
-        if(el) {
-            el.innerText = count;
-            if(count >= 10) el.classList.add('text-red-500', 'animate-pulse');
-            else el.classList.remove('text-red-500', 'animate-pulse');
-        }
-    }
-}
-
-// =====================================
-// 📱 LINE MESSAGING API REPORT SYSTEM (ยิงผ่าน Backend API 100%)
-// =====================================
 function buildDashboardLineReport(branchName) {
+        if(!dashboardLoadedAt||dashboardLoading||dashboardLoadFailed){alert('กรุณารีเฟรชให้โหลดข้อมูลสำเร็จก่อนส่งรายงาน');return null;}
         if (renderDailyReport() === false) return null;
         const start = document.getElementById('report_start_date')?.value || getFirstDayOfMonth();
         const end = document.getElementById('report_end_date')?.value || getLastDayOfMonth();
 
-        const reportSummary={date:new Date(Date.now()+7*3600000).toISOString().slice(0,10),start,end,customers:[],work:[],finance:[]};
+        const reportSummary={date:document.getElementById('sa_report_date')?.value||DashboardRules.today(),start,end,customers:[],work:[],finance:[]};
         // 🎯 ดึงข้อมูลเฉพาะสาขาที่กดส่ง
         const branchJobs = allJobs.filter(j => isSameBranch(j.branch_name, branchName));
 
@@ -398,30 +353,30 @@ function buildDashboardLineReport(branchName) {
         // 📝 2. ดึงข้อมูล 3 หมวดหมู่หลัก (กรองโชว์เฉพาะรายการที่ > 0)
         if (window.currentReportDef) {
             msg += `👥 จำแนกประเภทลูกค้า\n`;
-            const types = [...new Set(branchJobs.filter(j => isDateInRange(j.contact_date, start, end)).map(j => (j.customer_type || 'ไม่ระบุ').trim()))].sort();
+            const types = [...new Set(DashboardRules.contacts(branchJobs,start,end).map(j => (j.customer_type || 'ไม่ระบุ').trim()))].sort();
             const customerItems = [
                 ...window.currentReportDef.customers.slice(0, 2),
                 ...types.map(type => ({
                     icon: '🏷️', label: type,
-                    filter: j => (j.customer_type || 'ไม่ระบุ').trim() === type && isDateInRange(j.contact_date, start, end)
+                    select: jobs=>DashboardRules.contacts(jobs,start,end).filter(j=>(j.customer_type||'ไม่ระบุ').trim()===type)
                 }))
             ];
             customerItems.forEach(item => {
-                const count = branchJobs.filter(item.filter).length;
+                const count = dashboardReportRows(item,branchJobs).length;
                 if(count > 0) { msg += `${item.icon} ${item.label}: ${count}\n`; reportSummary.customers.push({label:item.label,count}); }
             });
             msg += `\n`;
 
             msg += `🛠️ สถานะงานซ่อม\n`;
             window.currentReportDef.workStatus.forEach(item => {
-                const count = branchJobs.filter(item.filter).length;
+                const count = dashboardReportRows(item,branchJobs).length;
                 if(count > 0) { msg += `${item.icon} ${item.label}: ${count}\n`; reportSummary.work.push({label:item.label,count}); }
             });
             msg += `\n`;
 
             msg += `💵 การเงิน & ออกบิล\n`;
             window.currentReportDef.finance.forEach(item => {
-                const count = branchJobs.filter(item.filter).length;
+                const count = dashboardReportRows(item,branchJobs).length;
                 if(count > 0) { msg += `${item.icon} ${item.label}: ${count}\n`; reportSummary.finance.push({label:item.label,count}); }
             });
         }
@@ -492,7 +447,7 @@ function setupDashboardNavigation() {
 function openERPStatusModal(encodedStatus) {
     const status = decodeURIComponent(encodedStatus);
     document.getElementById('modal_status_name').textContent = 'รายการ: ' + status;
-    renderJobTableInModalGroupedBySA(filteredJobs.filter(j => (j.job_status || 'ไม่ระบุสถานะ') === status));
+    renderJobTableInModalGroupedBySA(DashboardRules.statusRows(filteredJobs).filter(j => (j.job_status || 'ไม่ระบุสถานะ') === status));
     document.getElementById('jobListModal').classList.remove('hidden');
 }
 
@@ -505,6 +460,9 @@ async function fastUpdateJob(id, field, value) {
         setDashboardStatus('กำลังอัปเดตข้อมูล กรุณารอก่อนเปลี่ยนสถานะ');
         return;
     }
+    const existing=allJobs.find(j=>String(j.id)===String(id));
+    const needsForm=/^0?3\s*\./.test(value)&&!existing?.insurance_checkin_at||DashboardRules.delivered({job_status:value})&&(!existing?.arrival_checkin_at||!existing?.delivery_checkin_at);
+    if(needsForm){if(select)select.value=select.dataset.savedStatus;if(confirm('สถานะนี้ต้องยืนยันเช็กอินและวันที่เกิดขึ้นจริง เปิดฟอร์มใบงานเพื่อบันทึกต่อหรือไม่?')){sessionStorage.setItem('edit_job_id',String(id));window.location.href='index.html';}return;}
     dashboardSavingJobs.add(String(id));
     if (select) select.disabled = true;
     try {
@@ -517,6 +475,7 @@ async function fastUpdateJob(id, field, value) {
         const job = allJobs.find(j => String(j.id) === String(id));
         if (job) {
             job.job_status = value;
+            job.calculated_station=computeHighestStationIFS(job);
             if (result.department_routing !== undefined) job.department_routing = result.department_routing;
         }
         applyFilters();

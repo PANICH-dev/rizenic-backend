@@ -10,7 +10,7 @@ function setup(file) {
     const name = file === 'partner_jobs.html' ? 'computeStation' : 'computeHighestStationIFS';
     const fn = source.match(new RegExp('function ' + name + '\\(j\\) \\{[\\s\\S]*?\\n\\s*\\}'))?.[0];
     assert.ok(fn, 'Missing station function in ' + file);
-    const context = {isTrue: truth, JobTeamTrue: truth};
+    const context = {isTrue: truth, JobTeamTrue: truth,DashboardRules:require('../public/dashboard_rules')};
     vm.createContext(context); vm.runInContext(fn, context);
     return {source, context, compute: job => context[name](job)};
 }

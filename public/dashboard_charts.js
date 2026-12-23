@@ -1,3 +1,4 @@
+function dashboardReportRows(item,jobs){return item.select?item.select(jobs):item.unit==='jobs'?jobs.filter(item.filter):item.scope==='status'?DashboardRules.statusRows(jobs).filter(item.filter):DashboardRules.unique(jobs,item.filter);}
 // =====================================
 // 📈 ANALYTICS, CHARTS & REPORTS (Mobile-Optimized)
 // =====================================
@@ -11,17 +12,17 @@ if (typeof Chart !== 'undefined' && typeof ChartDataLabels !== 'undefined') {
 
 function renderKPIs(start, end) {
     // 1. รถเข้ามาที่ศูนย์
-    const contacted = filteredJobs.filter(j => isDateInRange(j.contact_date, start, end)).length;
+    const contacted = DashboardRules.contacts(filteredJobs,start,end).length;
     
     // 2. รถที่เข้ามาจอด (นับรถทุกคันที่มีวันเข้าจอดอยู่ในช่วงเวลาที่เลือก หลักการเดียวกับส่งมอบ)
-    const parked=filteredJobs.filter(j=>JobTeam.arrived(j)&&isDateInRange(j.arrived_date,start,end)).length;
+    const parked=DashboardRules.events(filteredJobs,'arrival',start,end).length;
 
     // 3. ยอดปิดบิล
     const billedJobs = filteredJobs.filter(j => isDateInRange(j.billing_date, start, end));
     const billed = billedJobs.length;
 
     // 4. ยอดส่งมอบ
-    const delivered=filteredJobs.filter(j=>JobTeam.delivered(j)&&isDateInRange(j.delivery_date,start,end)).length;
+    const delivered=DashboardRules.events(filteredJobs,'delivery',start,end).length;
 
     if (document.getElementById('stat_contacted')) document.getElementById('stat_contacted').innerText = contacted;
     if (document.getElementById('stat_parked')) document.getElementById('stat_parked').innerText = parked;
@@ -30,9 +31,9 @@ function renderKPIs(start, end) {
 
     let sumLabor = 0, sumParts = 0, sumOutsource = 0;
     billedJobs.forEach(j => {
-        sumLabor += Number(j.cost_labor || j.labor_total || 0);
-        sumParts += Number(j.cost_part || j.part_total || 0);
-        sumOutsource += Number(j.cost_external || j.outsource_total || 0);
+        sumLabor += DashboardRules.money(j,'cost_labor','labor_total');
+        sumParts += DashboardRules.money(j,'cost_part','part_total');
+        sumOutsource += DashboardRules.money(j,'cost_external','outsource_total');
     });
 
     const formatMoney = (val) => val.toLocaleString('th-TH', {minimumFractionDigits: 2, maximumFractionDigits: 2});
@@ -49,27 +50,27 @@ function renderDailyReport() {
         alert('กรุณาเลือกวันที่เริ่มต้นรายงานก่อนวันที่สิ้นสุด');
         return false;
     }
-    const todayDate = localDashboardDate(new Date());
+    const todayDate = document.getElementById('sa_report_date')?.value || localDashboardDate(new Date());
 
-    const activeContacts = filteredJobs.filter(j => isDateInRange(j.contact_date, start, end));
+    const activeContacts = DashboardRules.contacts(filteredJobs,start,end);
     const uniqueCustomerTypes = [...new Set(activeContacts.map(j => (j.customer_type || 'ไม่ระบุ').trim()))].sort();
 
     const dynamicCustomerTypes = uniqueCustomerTypes.map(type => ({
         label: `${type}`,
         icon: "🏷️",
-        filter: j => (j.customer_type || 'ไม่ระบุ').trim() === type && isDateInRange(j.contact_date, start, end)
+        select: jobs=>DashboardRules.contacts(jobs,start,end).filter(j=>(j.customer_type||'ไม่ระบุ').trim()===type)
     }));
 
     const reportDef = {
         customers: [
-            { label: "ติดต่อประจำวัน (Today)", icon: "🔥", filter: j => j.contact_date && j.contact_date.split('T')[0] === todayDate },
-            { label: "ติดต่อรวมช่วงเวลาที่เลือก", icon: "📅", filter: j => isDateInRange(j.contact_date, start, end) },
+            { label: "รับลูกค้าวันนี้", icon: "🔥", select: jobs=>DashboardRules.contacts(jobs,todayDate,todayDate) },
+            { label: "รับลูกค้าตามช่วงเวลา", icon: "📅", select: jobs=>DashboardRules.contacts(jobs,start,end) },
             ...dynamicCustomerTypes
         ],
         workStatus: [
-            { label: "รถเข้าจอด (ประจำวัน Today)", icon: "🔥", filter: j => JobTeam.arrived(j)&&j.arrived_date && j.arrived_date.split('T')[0] === todayDate },
+            { label: "รถเข้าจอด (ประจำวัน Today)", icon: "🔥", select: jobs => DashboardRules.events(jobs,'arrival',todayDate,todayDate) },
             { label: "ซ่อมเสร็จ (ประจำวัน Today)", icon: "🔥", filter: j => j.repair_finish_date && j.repair_finish_date.split('T')[0] === todayDate },
-            { label: "ส่งมอบ (ประจำวัน Today)", icon: "🔥", filter: j => JobTeam.delivered(j) && j.delivery_date && j.delivery_date.split('T')[0] === todayDate },
+            { label: "ส่งมอบ (ประจำวัน Today)", icon: "🔥", select: jobs => DashboardRules.events(jobs,'delivery',todayDate,todayDate) },
             { label: "รอเสนอประกัน", icon: "⏳", filter: j => (j.job_status||'').includes('รอเสนอประกัน') },
             { label: "รอประกันอนุมัติ", icon: "📝", filter: j => (j.job_status||'').includes('รอประกันอนุมัติ') },
             { label: "รอลูกค้าอนุมัติ (เงินสด)", icon: "💵", filter: j => (j.job_status||'').includes('รอลูกค้าอนุมัติ') },
@@ -81,7 +82,7 @@ function renderDailyReport() {
             { label: "กำลังซ่อม", icon: "🔧", filter: j => (j.job_status||'').includes('กำลังซ่อม') },
             { label: "ซ่อมTC", icon: "🏷️", filter: j => (j.job_status||'').includes('ซ่อม TC') || (j.job_status||'').includes('ซ่อมTC') },
             { label: "รถซ่อมเสร็จรอส่งมอบ", icon: "🎁", filter: j => (j.job_status||'').includes('ซ่อมเสร็จรอส่งมอบ') },
-            { label: "ส่งมอบ", icon: "🏁", filter: j => JobTeam.delivered(j) },
+            { label: "ส่งมอบ", icon: "🏁", filter: j => DashboardRules.delivered(j)&&!DashboardRules.terminal(j) },
             { label: "พักซ่อม", icon: "👥", filter: j => (j.job_status||'').includes('พักซ่อม') }
         ],
         finance: [
@@ -96,6 +97,8 @@ function renderDailyReport() {
         ]
     };
 
+    reportDef.finance.forEach(item=>{item.unit='jobs';});
+    reportDef.workStatus.forEach(item=>{if(!item.select&&!item.label.includes('Today'))item.scope='status';});
     window.currentReportDef = reportDef;
 
     ['customers', 'workStatus', 'finance'].forEach((cat, colIdx) => {
@@ -104,7 +107,7 @@ function renderDailyReport() {
         if(!container) return;
         
         container.innerHTML = reportDef[cat].map((item, itemIdx) => {
-            const count = filteredJobs.filter(item.filter).length;
+            const count = dashboardReportRows(item,filteredJobs).length;
             return `
                 <div onclick="openReportModal('${cat}', ${itemIdx})" class="flex justify-between items-center py-2 px-3 hover:bg-slate-100 rounded-lg cursor-pointer transition-colors group border border-transparent hover:border-slate-200">
                     <span class="text-sm font-medium text-slate-700 group-hover:text-blue-600 transition-colors">${item.icon} ${item.label}</span>
@@ -117,7 +120,7 @@ function renderDailyReport() {
 
 function openReportModal(cat, itemIdx) {
     const item = window.currentReportDef[cat][itemIdx];
-    const jobsToShow = filteredJobs.filter(item.filter);
+    const jobsToShow = dashboardReportRows(item,filteredJobs);
     if(document.getElementById('modal_status_name')) document.getElementById('modal_status_name').innerText = `รายงาน: ${item.label}`;
     if(typeof renderJobTableInModalGroupedBySA === 'function') renderJobTableInModalGroupedBySA(jobsToShow);
     if(document.getElementById('jobListModal')) document.getElementById('jobListModal').classList.remove('hidden');
@@ -143,14 +146,14 @@ function renderStatusChart() {
     const statusCounts = {};
     targetStatuses.forEach(s => statusCounts[s] = 0);
 
-    filteredJobs.forEach(job => {
+    DashboardRules.statusRows(filteredJobs).forEach(job => {
         const st = (job.job_status || "").trim();
         const prefix = st.substring(0, 2);
         const matchedStatus = targetStatuses.find(t => t.startsWith(prefix));
         
         if (matchedStatus) {
             if (matchedStatus.includes('วางบิล') || matchedStatus.includes('ชำระเงินสด') || matchedStatus.includes('ออกบิลแล้ว') || matchedStatus.includes('ส่งมอบ')) {
-                if (!isDateInRange(job.billing_date || job.delivery_date || job.repair_finish_date, start, end)) return;
+                /* ERP snapshot includes all dates; transaction KPIs apply date filters. */
             }
             statusCounts[matchedStatus]++;
         }
@@ -238,14 +241,14 @@ function openStatusModal(statusName) {
     const end = document.getElementById('dash_end_date')?.value;
 
     if(document.getElementById('modal_status_name')) document.getElementById('modal_status_name').innerText = `รายการ: ${statusName}`;
-    const jobsToShow = filteredJobs.filter(job => {
+    const jobsToShow = DashboardRules.statusRows(filteredJobs).filter(job => {
         const st = (job.job_status || "").trim();
         const prefix = statusName.substring(0, 2);
         const isMatch = /^\d{2}/.test(prefix) ? st.startsWith(prefix) : st === statusName;
 
         if (isMatch) {
             if (statusName.includes('วางบิล') || statusName.includes('ชำระเงินสด') || statusName.includes('ออกบิลแล้ว') || statusName.includes('ส่งมอบ')) {
-                return isDateInRange(job.billing_date || job.delivery_date || job.repair_finish_date, start, end);
+                return true;
             }
             return true;
         }
@@ -264,8 +267,8 @@ function renderInsuranceChart() {
     const end = document.getElementById('dash_end_date')?.value;
 
     const customerTypes = {};
-    filteredJobs.forEach(j => {
-        const targetDate = j.appointment_date || j.arrived_date || j.contact_date;
+    DashboardRules.contacts(filteredJobs,start,end).forEach(j => {
+        const targetDate = j.contact_date;
         
         if (start && end && !isDateInRange(targetDate, start, end)) {
             return;
@@ -299,8 +302,8 @@ function renderDailyLineChart(start, end) {
     const canvas = document.getElementById('dailyLineChart');
     if (!canvas || !start || !end) return;
     
-    const startDate = new Date(start + 'T00:00:00');
-    const endDate = new Date(end + 'T00:00:00');
+    const startDate = new Date(start + 'T00:00:00Z');
+    const endDate = new Date(end + 'T00:00:00Z');
     
     if ((endDate - startDate) / 86400000 > 366) {
         throw new Error('Daily chart range exceeds 366 days');
@@ -311,17 +314,14 @@ function renderDailyLineChart(start, end) {
     const dataTarget = [];
     const dataDelivered = [];
     const counts = { arrived_date: new Map(), target_finish_date: new Map(), delivery_date: new Map() };
-    filteredJobs.forEach(job => {
-        Object.entries(counts).forEach(([field, dates]) => {
-            if (!job[field]) return;
-            const date = String(job[field]).split('T')[0];
-            dates.set(date, (dates.get(date) || 0) + 1);
-        });
-    });
+    const add=(field,rows,dateOf)=>rows.forEach(job=>{const date=dateOf(job);if(date)counts[field].set(date,(counts[field].get(date)||0)+1);});
+    add('arrived_date',DashboardRules.events(filteredJobs,'arrival',start,end),j=>j.dashboard_event_date);
+    add('delivery_date',DashboardRules.events(filteredJobs,'delivery',start,end),j=>j.dashboard_event_date);
+    add('target_finish_date',DashboardRules.unique(filteredJobs,j=>!DashboardRules.terminal(j)&&DashboardRules.range(j.target_finish_date,start,end)),j=>DashboardRules.day(j.target_finish_date));
 
-    for (let d = new Date(startDate); d <= endDate; d.setDate(d.getDate() + 1)) {
-        const dateStr = localDashboardDate(d);
-        const dayLabel = `${d.getDate()}/${d.getMonth()+1}`;
+    for (let d = new Date(startDate); d <= endDate; d.setUTCDate(d.getUTCDate() + 1)) {
+        const dateStr = d.toISOString().slice(0,10);
+        const dayLabel = `${d.getUTCDate()}/${d.getUTCMonth()+1}`;
         
         labels.push(dayLabel);
         fullDates.push(dateStr);
@@ -364,16 +364,9 @@ function renderDailyLineChart(start, end) {
     });
 }
 
-function openDailyLineModal(type, dateStr) {
-    if(document.getElementById('modal_status_name')) document.getElementById('modal_status_name').innerText = `รายการ ${type} ประจำวันที่: ${dateStr}`;
-    const jobsToShow = filteredJobs.filter(j => {
-        if (type === 'รถเข้าจอด') return j.arrived_date && j.arrived_date.split('T')[0] === dateStr;
-        if (type === 'เป้าเสร็จ') return j.target_finish_date && j.target_finish_date.split('T')[0] === dateStr;
-        if (type === 'ส่งมอบ') return j.delivery_date && j.delivery_date.split('T')[0] === dateStr;
-        return false;
-    });
-    if(typeof renderJobTableInModalGroupedBySA === 'function') renderJobTableInModalGroupedBySA(jobsToShow);
-    if(document.getElementById('jobListModal')) document.getElementById('jobListModal').classList.remove('hidden');
+function openDailyLineModal(type,dateStr){
+ const jobs=type==='รถเข้าจอด'?DashboardRules.events(filteredJobs,'arrival',dateStr,dateStr):type==='ส่งมอบ'?DashboardRules.events(filteredJobs,'delivery',dateStr,dateStr):DashboardRules.unique(filteredJobs,j=>!DashboardRules.terminal(j)&&DashboardRules.day(j.target_finish_date)===dateStr);
+ document.getElementById('modal_status_name').textContent='รายการ '+type+' '+AppDates.date(dateStr)+' ('+jobs.length+' คัน)';renderJobTableInModalGroupedBySA(jobs);document.getElementById('jobListModal').classList.remove('hidden');
 }
 
 function renderPaymentChart(start, end) {
@@ -381,7 +374,7 @@ function renderPaymentChart(start, end) {
     if (!canvas) return;
 
     const counts = {};
-    filteredJobs.filter(j => isDateInRange(j.arrived_date || j.contact_date, start, end)).forEach(j => {
+    DashboardRules.contacts(filteredJobs,start,end).forEach(j => {
         const type = (j.payment_type || 'ไม่ระบุ').trim();
         counts[type] = (counts[type] || 0) + 1;
     });
@@ -411,9 +404,9 @@ function renderPaymentChart(start, end) {
 
 function openPaymentModal(paymentType, start, end) {
     if(document.getElementById('modal_status_name')) document.getElementById('modal_status_name').innerText = `ประเภทการชำระเงิน: ${paymentType}`;
-    const jobsToShow = filteredJobs.filter(j => {
+    const jobsToShow = DashboardRules.contacts(filteredJobs,start,end).filter(j => {
         const pType = (j.payment_type || 'ไม่ระบุ').trim();
-        return pType === paymentType && isDateInRange(j.arrived_date || j.contact_date, start, end);
+        return pType === paymentType && isDateInRange(j.contact_date, start, end);
     });
     if(typeof renderJobTableInModalGroupedBySA === 'function') renderJobTableInModalGroupedBySA(jobsToShow);
     if(document.getElementById('jobListModal')) document.getElementById('jobListModal').classList.remove('hidden');
@@ -423,28 +416,24 @@ function renderFinanceChart(start, end) {
     const canvas = document.getElementById('financeChart');
     if (!canvas) return;
 
-    const billedStatuses = ['ชำระเงินสด', 'ออกบิลแล้ว', 'วางบิล'];
-    const managed = filteredJobs.filter(j => {
-        const st = j.job_status || '';
-        const isBilled = billedStatuses.some(b => st.includes(b));
-        return isBilled && isDateInRange(j.billing_date, start, end);
-    }).length;
+    const managed = filteredJobs.filter(j=>isDateInRange(j.billing_date,start,end)).length;
 
     const unmanaged = filteredJobs.filter(j => (j.job_status || '').includes('รอออกบิล')).length;
 
     if (financeChartInstance) financeChartInstance.destroy();
     const ctx = canvas.getContext('2d');
     financeChartInstance = new Chart(ctx, {
-        type: 'doughnut',
+        type: 'bar',
         data: {
-            labels: ['ยังไม่ออกบิล (รอจัดการ)', 'ออกบิลแล้ว (ตามช่วงเวลา)'],
+            labels: ['รอออกบิล (สะสมทั้งหมด)', 'วางบิล (ช่วงวันที่เลือก)'],
             datasets: [{ data: [unmanaged, managed], backgroundColor: ['#ef4444', '#10b981'], borderWidth: 0, hoverOffset: 8 }]
         },
         options: {
-            responsive: true, maintainAspectRatio: false, cutout: '65%',
+            responsive: true, maintainAspectRatio: false,
+            scales:{y:{beginAtZero:true,ticks:{precision:0}}},
             plugins: { 
-                legend: { position: 'bottom', labels: { font: { family: 'Kanit', weight: 'bold' } } },
-                datalabels: { color: '#fff', font: { family: 'Kanit', weight: 'bold', size: 14 } }
+                legend: { display:false },
+                datalabels: { color: '#193525',anchor:'end',align:'top',formatter:value=>value+' ใบงาน',font: { family: 'Kanit', weight: 'bold', size: 12 } }
             }
         }
     });
@@ -484,14 +473,7 @@ function renderDamageChart(start, end) {
 
     const parkedStatuses = ['09.จอดรอเข้าซ่อม', '10.กำลังซ่อม', '11.รถซ่อมเสร็จรอส่งมอบ'];
 
-    const targetJobs = filteredJobs.filter(j => {
-        const st = (j.job_status || '').trim();
-        if (damageFilterMode === 'parked') {
-            return parkedStatuses.some(ps => st.includes(ps) || st.includes(ps.replace(/^[0-9]+\./, '')));
-        } else {
-            return isDateInRange(j.arrived_date || j.contact_date, start, end);
-        }
-    });
+    const targetJobs = damageFilterMode==='parked'?DashboardRules.parkedRows(filteredJobs):DashboardRules.unique(filteredJobs,j=>isDateInRange(j.contact_date,start,end));
 
     targetJobs.forEach(j => {
         const dmg = (j.damage_level || 'ไม่ระบุ').trim();
@@ -536,134 +518,40 @@ function openDamageModal(dmgLevel, start, end) {
     
     const parkedStatuses = ['09.จอดรอเข้าซ่อม', '10.กำลังซ่อม', '11.รถซ่อมเสร็จรอส่งมอบ'];
 
-    const jobsToShow = filteredJobs.filter(j => {
+    const jobsToShow = (damageFilterMode==='parked'?DashboardRules.parkedRows(filteredJobs):DashboardRules.unique(filteredJobs,j=>isDateInRange(j.contact_date,start,end))).filter(j => {
         const st = (j.job_status || '').trim();
         const jDmg = (j.damage_level || 'ไม่ระบุ').trim();
         
         let isDmgMatch = dmgLevel === 'ไม่ระบุ' ? (!jDmg.includes('เบา') && !jDmg.includes('กลาง') && !jDmg.includes('หนัก')) : jDmg.includes(dmgLevel);
         if (!isDmgMatch) return false;
 
-        return damageFilterMode === 'parked' ? parkedStatuses.some(ps => st.includes(ps) || st.includes(ps.replace(/^[0-9]+\./, ''))) : isDateInRange(j.arrived_date || j.contact_date, start, end);
+        return true;
     });
 
     if(typeof renderJobTableInModalGroupedBySA === 'function') renderJobTableInModalGroupedBySA(jobsToShow);
     if(document.getElementById('jobListModal')) document.getElementById('jobListModal').classList.remove('hidden');
 }
 
-function renderPartsStatusChart() {
-    const canvas = document.getElementById('partsStatusChart');
-    if (!canvas) return;
-
-    const statusSummary = {
-        'รอสั่งซื้อ': { cars: 0, parts: 0 },
-        'รออะไหล่': { cars: 0, parts: 0 },
-        'ติด Back Order': { cars: 0, parts: 0 },
-        'มีของ/ครบ': { cars: 0, parts: 0 },
-        'รออัปเดต': { cars: 0, parts: 0 }
-    };
-
-    const orderingJobs = filteredJobs.filter(j => (j.job_status || '').trim().includes('สั่งอะไหล่'));
-    const cleanPlate = str => String(str || '').replace(/\s+/g, '').toLowerCase();
-
-    orderingJobs.forEach(job => {
-        const jobIdStr = String(job.id);
-        const jobPlate = cleanPlate(job.car_plate);
-
-        const carParts = filteredPartOrders.filter(o => {
-            if (o.order_status === 'ยกเลิก') return false;
-            const oJobId = String(o.job_id || o.report_id || '');
-            if (oJobId && oJobId !== 'undefined' && oJobId !== 'null' && oJobId !== '') return oJobId === jobIdStr;
-            return jobPlate && cleanPlate(o.car_plate) === jobPlate;
-        });
-
-        let carStatus = 'รอสั่งซื้อ';
-        if (carParts.length > 0) {
-            const statuses = carParts.map(p => (p.order_status || '').trim());
-            if (statuses.some(s => s.includes('รอสั่งซื้อ'))) carStatus = 'รอสั่งซื้อ';
-            else if (statuses.some(s => s.includes('Back Order') || s.includes('ติด Back Order'))) carStatus = 'ติด Back Order';
-            else if (statuses.some(s => s.includes('รออะไหล่'))) carStatus = 'รออะไหล่';
-            else if (statuses.every(s => s.includes('ครบ') || s.includes('มีของ'))) carStatus = 'มีของ/ครบ';
-            else carStatus = 'รออัปเดต';
-        }
-
-        statusSummary[carStatus].cars += 1;
-        statusSummary[carStatus].parts += carParts.length;
-    });
-
-    const labels = []; const carData = []; const partsData = [];
-    Object.keys(statusSummary).forEach(st => {
-        if (statusSummary[st].cars > 0) {
-            labels.push(st); carData.push(statusSummary[st].cars); partsData.push(statusSummary[st].parts);
-        }
-    });
-
-    const statusColorMap = { 'มีของ/ครบ': '#10b981', 'รอสั่งซื้อ': '#ef4444', 'รออะไหล่': '#f59e0b', 'ติด Back Order': '#9333ea', 'รออัปเดต': '#94a3b8' };
-    const colors = labels.map(l => statusColorMap[l] || '#64748b');
-
-    if (partsStatusChartInstance) partsStatusChartInstance.destroy();
-    const ctx = canvas.getContext('2d');
-    partsStatusChartInstance = new Chart(ctx, {
-        type: 'doughnut',
-        data: { labels: labels, datasets: [{ data: carData, backgroundColor: colors, borderWidth: 0 }] },
-        options: {
-            responsive: true, maintainAspectRatio: false, cutout: '50%',
-            plugins: { 
-                legend: { position: window.innerWidth < 768 ? 'bottom' : 'right', labels: { boxWidth: 10, font: { family: 'Kanit', size: 9 } } },
-                tooltip: { callbacks: { label: function(c) { return ` ${c.label}: ${carData[c.dataIndex]} คัน (${partsData[c.dataIndex]} ชิ้น)`; } } },
-                datalabels: { color: '#fff', font: { family: 'Kanit', weight: 'bold', size: 10 }, textAlign: 'center', formatter: (v, ctx) => v > 0 ? `${carData[ctx.dataIndex]} คัน\n(${partsData[ctx.dataIndex]} ชิ้น)` : '' }
-            },
-            onClick: (evt, elements) => { if (elements.length > 0) openPartsStatusModal(labels[elements[0].index]); }
-        }
-    });
+function renderPartsStatusChart(){
+ const canvas=document.getElementById('partsStatusChart');if(!canvas)return;
+ const counts=new Map();for(const group of DashboardRules.partsGroups(filteredJobs,filteredPartOrders)){const status=DashboardRules.partsBucket(group);if(!counts.has(status))counts.set(status,{cars:0,qty:0});const n=counts.get(status);n.cars++;n.qty+=group.items.reduce((sum,p)=>sum+Math.max(0,Number(p.qty_ordered)||0),0);}
+ const labels=[...counts.keys()],data=labels.map(label=>counts.get(label).cars);if(partsStatusChartInstance)partsStatusChartInstance.destroy();partsStatusChartInstance=new Chart(canvas.getContext('2d'),{type:'doughnut',data:{labels,datasets:[{data,backgroundColor:labels.map(s=>s==='ครบแล้ว'?'#15803d':s==='Back Order'?'#9333ea':'#f59e0b')}]},options:{responsive:true,maintainAspectRatio:false,plugins:{legend:{position:'bottom'},datalabels:{color:'#fff',formatter:(v,c)=>v+' คัน / '+counts.get(labels[c.dataIndex]).qty+' ชิ้น'}},onClick:(e,items)=>{if(items.length)openPartsStatusModal(labels[items[0].index]);}}});
 }
 
-function openPartsStatusModal(statusLabel) {
-    const orderingJobs = filteredJobs.filter(j => (j.job_status || '').trim().includes('สั่งอะไหล่'));
-    const cleanPlate = str => String(str || '').replace(/\s+/g, '').toLowerCase();
-
-    let totalPartsInModal = 0;
-    const jobsToShow = orderingJobs.filter(job => {
-        const jobIdStr = String(job.id);
-        const jobPlate = cleanPlate(job.car_plate);
-
-        const carParts = filteredPartOrders.filter(o => {
-            if (o.order_status === 'ยกเลิก') return false;
-            const oJobId = String(o.job_id || o.report_id || '');
-            if (oJobId && oJobId !== 'undefined' && oJobId !== 'null' && oJobId !== '') return oJobId === jobIdStr;
-            return jobPlate && cleanPlate(o.car_plate) === jobPlate;
-        });
-
-        let carStatus = 'รอสั่งซื้อ';
-        if (carParts.length > 0) {
-            const statuses = carParts.map(p => (p.order_status || '').trim());
-            if (statuses.some(s => s.includes('รอสั่งซื้อ'))) carStatus = 'รอสั่งซื้อ';
-            else if (statuses.some(s => s.includes('Back Order') || s.includes('ติด Back Order'))) carStatus = 'ติด Back Order';
-            else if (statuses.some(s => s.includes('รออะไหล่'))) carStatus = 'รออะไหล่';
-            else if (statuses.every(s => s.includes('ครบ') || s.includes('มีของ'))) carStatus = 'มีของ/ครบ';
-            else carStatus = 'รออัปเดต';
-        }
-
-        if (carStatus === statusLabel) { totalPartsInModal += carParts.length; return true; }
-        return false;
-    });
-
-    if(document.getElementById('modal_status_name')) document.getElementById('modal_status_name').innerText = `รายการรถที่สถานะอะไหล่: ${statusLabel} (${jobsToShow.length} คัน / รวม ${totalPartsInModal} ชิ้น)`;
-    if(typeof renderJobTableInModalGroupedBySA === 'function') renderJobTableInModalGroupedBySA(jobsToShow);
-    if(document.getElementById('jobListModal')) document.getElementById('jobListModal').classList.remove('hidden');
-}
+function openPartsStatusModal(status){const groups=DashboardRules.partsGroups(filteredJobs,filteredPartOrders).filter(g=>DashboardRules.partsBucket(g)===status);document.getElementById('modal_status_name').textContent='อะไหล่ '+status+' ('+groups.length+' คัน)';renderJobTableInModalGroupedBySA(groups.map(g=>g.job));document.getElementById('jobListModal').classList.remove('hidden');}
 
 function renderMechanicChart() {
     const canvas = document.getElementById('mechanicChart');
     if (!canvas) return;
 
-    const activeStations = ["01.เคาะ", "02.โป๊ว", "03.เตรียมพื้น", "04.พ่นสี", "05.ประกอบ", "06.ขัดสี", "08.เก็บงาน", "09.ซ่อมแม็ก", "10.กระจก", "11.ฟิล์ม"];
+    const activeStations = DashboardRules.stationNames;
     const targetStatuses = ["09.จอดรอเข้าซ่อม", "10.กำลังซ่อม", "11.รถซ่อมเสร็จรอส่งมอบ", "จอดรอเข้าซ่อม", "กำลังซ่อม", "รถซ่อมเสร็จรอส่งมอบ"];
     
     const counts = {};
-    const targetJobs = filteredJobs.filter(j => targetStatuses.some(ts => (j.job_status || '').trim().includes(ts)));
+    const targetJobs = DashboardRules.stationRows(filteredJobs);
 
     targetJobs.forEach(j => {
-        const s = computeHighestStationIFS(j);
+        const s = DashboardRules.station(j);
         if(activeStations.includes(s)) {
             const shortName = s.replace(/[0-9.]/g, ''); 
             counts[shortName] = (counts[shortName] || 0) + 1;
@@ -690,39 +578,13 @@ function renderMechanicChart() {
     });
 }
 
-function openMechanicModal(stationName) {
-    if(document.getElementById('modal_status_name')) document.getElementById('modal_status_name').innerText = `รถในสถานีช่าง (${stationName}): สถานะ 09, 10, 11`;
-    const targetStatuses = ["09.จอดรอเข้าซ่อม", "10.กำลังซ่อม", "11.รถซ่อมเสร็จรอส่งมอบ", "จอดรอเข้าซ่อม", "กำลังซ่อม", "รถซ่อมเสร็จรอส่งมอบ"];
+function openMechanicModal(stationName){const jobs=DashboardRules.stationRows(filteredJobs).filter(j=>DashboardRules.station(j)===stationName);document.getElementById('modal_status_name').textContent='สถานี '+stationName+' ('+jobs.length+' คัน)';renderJobTableInModalGroupedBySA(jobs);document.getElementById('jobListModal').classList.remove('hidden');}
 
-    const jobsToShow = filteredJobs.filter(j => {
-        const st = (j.job_status || '').trim();
-        if (!targetStatuses.some(ts => st.includes(ts))) return false;
-        const s = computeHighestStationIFS(j);
-        return s.replace(/[0-9.]/g, '') === stationName;
-    });
-
-    if(typeof renderJobTableInModalGroupedBySA === 'function') renderJobTableInModalGroupedBySA(jobsToShow);
-    if(document.getElementById('jobListModal')) document.getElementById('jobListModal').classList.remove('hidden');
-}
 function localDashboardDate(date) {
     return new Intl.DateTimeFormat('en-CA',{timeZone:'Asia/Bangkok',year:'numeric',month:'2-digit',day:'2-digit'}).format(date);
 }
 
 // These are the existing KPI predicates, shared with the cards' detail lists.
-function openFilteredModal(type) {
-    const start = document.getElementById('dash_start_date').value;
-    const end = document.getElementById('dash_end_date').value;
-    const deliveredStatuses = ['12.ส่งมอบ', '13.วางบิลประกัน', '14.ชำระเงินสด', '15.วางบิล Tesla', '16.วางบิล EV ME', '17.รอออกบิล', '19.ออกบิลแล้ว'];
-    const filters = {
-        contacted: j => isDateInRange(j.contact_date, start, end),
-        parked: j => JobTeam.arrived(j)&&isDateInRange(j.arrived_date,start,end),
-        billed: j => isDateInRange(j.billing_date, start, end),
-        delivered: j => JobTeam.delivered(j)&&isDateInRange(j.delivery_date,start,end)
-    };
-    if (!filters[type]) return;
-    const labels = { contacted: 'รถติดต่อ', parked: 'รถเข้าจอด', billed: 'ปิดบิล', delivered: 'ส่งมอบ' };
-    const jobs = filteredJobs.filter(filters[type]);
-    document.getElementById('modal_status_name').textContent = labels[type] + ' (' + jobs.length + ' คัน) · ' + start + ' ถึง ' + end;
-    renderJobTableInModalGroupedBySA(jobs);
-    document.getElementById('jobListModal').classList.remove('hidden');
-}
+function openFilteredModal(type){const start=document.getElementById('dash_start_date').value,end=document.getElementById('dash_end_date').value;
+ const jobs=type==='delivered'?DashboardRules.events(filteredJobs,'delivery',start,end):type==='parked'?DashboardRules.events(filteredJobs,'arrival',start,end):type==='contacted'?DashboardRules.contacts(filteredJobs,start,end):type==='billed'?filteredJobs.filter(j=>DashboardRules.range(j.billing_date,start,end)):null;if(!jobs)return;
+ const labels={contacted:'รับลูกค้า',parked:'เข้าจอดจริง',delivered:'ส่งมอบจริง',billed:'วางบิล'};document.getElementById('modal_status_name').textContent=labels[type]+' ('+jobs.length+(type==='billed'?' ใบงาน':' คัน')+') · '+AppDates.date(start)+'–'+AppDates.date(end);renderJobTableInModalGroupedBySA(jobs);document.getElementById('jobListModal').classList.remove('hidden');}

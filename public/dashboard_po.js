@@ -1,41 +1,9 @@
 let activePOFilters = {};
 let currentPOFilterKey = '';
 
-function getDashboardPOGroups() {
-    const jobs = getSafeJobsData();
-    const byId = new Map(jobs.map(j => [String(j.id), j]));
-    const byPlate = new Map();
-    jobs.forEach(j => {
-        const plate = String(j.car_plate || '').trim();
-        if (!byPlate.has(plate)) byPlate.set(plate, j);
-    });
-    const groups = {};
-    const parts = Array.isArray(filteredPartOrders) ? filteredPartOrders : [];
-    parts.forEach(o => {
-        if (o.order_status === 'ยกเลิก') return;
-        const jobId = String(o.job_id || o.report_id || '');
-        const plate = String(o.car_plate || '').trim();
-        const job = jobId ? byId.get(jobId) : byPlate.get(plate);
-        if (!job || !(job.job_status || '').includes('สั่งอะไหล่')) return;
-        const key = JSON.stringify([job.branch_name || '', String(job.car_plate || plate || job.id).trim()]);
-        if (!groups[key]) groups[key] = {
-            plate: String(job.car_plate || plate || 'ไม่ระบุ'),
-            vin: String(job.vin_no || o.vin_no || '').trim(),
-            saName: job.sa_owner || 'ไม่ระบุ', jobId: job.id,
-            isParked: job.is_parked || 'ไม่ระบุ', items: []
-        };
-        groups[key].items.push(o);
-    });
-    return groups;
-}
+function getDashboardPOGroups(){return Object.fromEntries(DashboardRules.partsGroups(getSafeJobsData(),Array.isArray(filteredPartOrders)?filteredPartOrders:[]).map((group,i)=>['visit_'+i,group]));}
 
-function getDashboardPOStatus(group) {
-    const waiting = group.items.some(i => {
-        const status = i.order_status || '';
-        return status.includes('รอ') || status.includes('สั่ง') || status.includes('Back Order');
-    });
-    return waiting ? 'รออะไหล่' : 'ครบแล้ว';
-}
+function getDashboardPOStatus(group){return DashboardRules.partsStatus(group);}
 
 function matchesDashboardPOFilters(group) {
     const values = {
@@ -98,6 +66,14 @@ function updatePOSAFilterDropdown(saList) {
 
 // 2. เรนเดอร์ตารางและคัดกรองตามหมวดหมู่
 function renderPartsTracking() {
+    if(document.getElementById('content_po')?.classList.contains('hidden')){
+        const selectedSA=document.getElementById('po_sa_filter')?.value||'ALL';
+        const groups=Object.values(getDashboardPOGroups()).filter(g=>matchesDashboardPOFilters(g)&&(selectedSA==='ALL'||g.saName===selectedSA));
+        const ready=groups.filter(g=>DashboardRules.partsStatus(g)==='ครบแล้ว').length;
+        const readyEl=document.getElementById('dash_po_ready'),waitingEl=document.getElementById('dash_po_waiting');
+        if(readyEl)readyEl.innerText=ready;if(waitingEl)waitingEl.innerText=groups.length-ready;
+        return;
+    }
     injectPOCategoryDropdown();
 
     const tbody = document.getElementById('parts_tracking_body');
@@ -128,11 +104,8 @@ function renderPartsTracking() {
         if (selectedSA !== 'ALL' && group.saName !== selectedSA) return;
 
         // เช็กสถานะ: ถ้ารถคันนี้มีชิ้นใดชิ้นหนึ่งที่ "รอ/สั่ง/Back Order" = รออะไหล่
-        const isWaiting = group.items.some(i => {
-            const st = i.order_status || '';
-            return st.includes('รอ') || st.includes('สั่ง') || st.includes('Back Order');
-        });
-        const isReady = !isWaiting && group.items.length > 0;
+        const isReady = DashboardRules.partsStatus(group)==='ครบแล้ว';
+        const isWaiting = !isReady;
 
         // นับยอดรวมเพื่ออัปเดตกล่องตัวเลขด้านบน
         if (isReady) readyCount++;
@@ -148,7 +121,7 @@ function renderPartsTracking() {
         const badgeClass = isReady 
             ? 'bg-emerald-50 text-emerald-700 border-emerald-300' 
             : 'bg-rose-50 text-rose-700 border-rose-300';
-        const badgeText = isReady ? '✅ ครบแล้ว' : '⏳ รออะไหล่';
+        const badgeText = isReady ? '✅ ครบแล้ว' : '⏳ '+DashboardRules.partsStatus(group);
 
         html += `
             <tr class="po-row-main hover:bg-blue-50/80 transition-colors border-b border-slate-200 cursor-pointer font-medium" onclick="togglePartAccordion('${rowId}')">
@@ -169,7 +142,7 @@ function renderPartsTracking() {
         // ตารางรายการอะไหล่ย่อยเมื่อกดกางออก
         let subRowsHtml = group.items.map(item => {
             const st = item.order_status || 'รออัปเดต';
-            const isSubComplete = st.includes('ครบ') || st.includes('มีของ') || st.includes('สต๊อค');
+            const isSubComplete = DashboardRules.partState(item)==='ครบแล้ว';
             const subBadge = isSubComplete 
                 ? 'bg-emerald-100 text-emerald-800 border-emerald-300' 
                 : 'bg-rose-100 text-rose-800 border-rose-300';
@@ -179,9 +152,9 @@ function renderPartsTracking() {
                     <td class="px-3 py-2 text-center font-mono font-bold text-purple-700 bg-purple-50/50">${escapeDashboardHtml(item.epc_no || '-')}</td>
                     <td class="px-3 py-2 font-mono font-bold text-blue-700">${escapeDashboardHtml(item.part_no || '-')}</td>
                     <td class="px-3 py-2 font-bold text-slate-700 max-w-[220px] truncate" title="${escapeDashboardHtml(item.part_name || '-')}">${escapeDashboardHtml(item.part_name || '-')}</td>
-                    <td class="px-3 py-2 text-center font-black text-amber-700">${item.qty_ordered || 1}</td>
-                    <td class="px-3 py-2 text-center font-mono text-slate-600 font-bold">${item.order_date ? item.order_date.split('T')[0] : '-'}</td>
-                    <td class="px-3 py-2 text-center font-mono text-emerald-700 font-bold">${item.est_arrival_date ? item.est_arrival_date.split('T')[0] : '-'}</td>
+                    <td class="px-3 py-2 text-center font-black text-amber-700">${Number(item.qty_ordered)||0}</td>
+                    <td class="px-3 py-2 text-center font-mono text-slate-600 font-bold">${item.order_date ? AppDates.date(item.order_date) : '-'}</td>
+                    <td class="px-3 py-2 text-center font-mono text-emerald-700 font-bold">${item.est_arrival_date ? AppDates.date(item.est_arrival_date) : '-'}</td>
                     <td class="px-3 py-2 text-center"><span class="px-2 py-0.5 rounded text-[10px] border font-bold ${subBadge}">${escapeDashboardHtml(st)}</span></td>
                 </tr>
             `;

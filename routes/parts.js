@@ -25,7 +25,8 @@ router.get('/part-orders', async (req, res) => {
             conditions.push('order_status IS DISTINCT FROM $' + params.length);
         }
         const where = conditions.length ? ' WHERE ' + conditions.join(' AND ') : '';
-        const { rows } = await pool.query('SELECT * FROM rizenic_part_orders' + where + ' ORDER BY order_id DESC', params);
+        const columns=req.query.fields==='dashboard'?'order_id,job_id,car_plate,vin_no,branch_name,order_status,qty_ordered,qty_received,epc_no,part_no,part_name,order_date,est_arrival_date':'*';
+        const { rows } = await pool.query('SELECT '+columns+' FROM rizenic_part_orders' + where + ' ORDER BY order_id DESC', params);
         res.json(rows);
     } catch (e) {
         res.status(500).json({ error: e.message });

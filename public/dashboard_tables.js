@@ -39,18 +39,11 @@ function checkOverdue(job) {
     return targetDate < today; 
 }
 
-function isJobDone(status) {
-    if (!status) return false;
-    const prefixes = ['11', '12', '13', '14', '15', '16', '17', '19', '20', '21'];
-    return prefixes.some(p => String(status).startsWith(p));
-}
+function isJobDone(status){return DashboardRules.done({job_status:status});}
 
-// =====================================
-// 🔄 AUTO-REORDER LAYOUT (ดันปฏิทินขึ้นบน)
-// =====================================
 function moveCalendarUp() {
     const opsHeader = Array.from(document.querySelectorAll('h2')).find(h => h.innerText.includes('ติดตามการปฏิบัติงาน'))?.parentElement;
-    const calHeader = Array.from(document.querySelectorAll('h2')).find(h => h.innerText.includes('ปฏิทินปฏิบัติงาน'))?.parentElement;
+    const calHeader = Array.from(document.querySelectorAll('h2')).find(h => h.innerText.includes('ปฏิทินนัดหมาย'))?.parentElement;
     
     if (opsHeader && calHeader) {
         const calContent = calHeader.nextElementSibling;
@@ -74,12 +67,7 @@ function renderSASection() {
     // 🎯 ล็อกให้ดึงเฉพาะงานที่อยู่ในโปรเจกต์ (01 - 12)
     const targetPrefixes = ['01', '02', '03', '04', '05', '06', '07', '08', '09', '10', '11', '12'];
     
-    const activeJobs = safeJobs.filter(job => {
-        const st = String(job.job_status || '').trim();
-        if (!st) return false;
-        // เช็กว่าสถานะขึ้นต้นด้วยเลข 01 ถึง 12 หรือไม่
-        return targetPrefixes.some(p => st.startsWith(p));
-    });
+    const activeJobs = DashboardRules.statusRows(safeJobs).filter(DashboardRules.active);
 
     activeJobs.forEach(job => {
         const sa = job.sa_owner || "ไม่ระบุ SA";
@@ -100,7 +88,7 @@ function renderSASection() {
             <div class="flex items-center gap-3">
                 <div class="w-10 h-10 rounded-full bg-amber-100 text-amber-600 flex items-center justify-center font-black shadow-inner"><i class="fa-solid fa-user-tie"></i></div>
                 <div>
-                    <p class="text-sm font-bold text-slate-800">${sa}</p>
+                    <p class="text-sm font-bold text-slate-800">${escapeDashboardHtml(sa)}</p>
                     <p class="text-[10px] text-slate-500">จำนวน: <span class="text-amber-600 font-black">${saCounts[sa]}</span> คัน</p>
                 </div>
             </div>
@@ -116,43 +104,16 @@ function openSAModal(saName) {
     const safeJobs = getSafeJobsData();
     const targetPrefixes = ['01', '02', '03', '04', '05', '06', '07', '08', '09', '10', '11', '12'];
     
-    const jobsToShow = safeJobs.filter(j => {
-        const st = String(j.job_status || '').trim();
-        return (j.sa_owner || "ไม่ระบุ SA") === saName && targetPrefixes.some(p => st.startsWith(p));
-    });
+    const jobsToShow = DashboardRules.statusRows(safeJobs).filter(DashboardRules.active).filter(j=>(j.sa_owner||"ไม่ระบุ SA")===saName);
     
     if(typeof renderJobTableInModalGroupedBySA === 'function') renderJobTableInModalGroupedBySA(jobsToShow);
     if(document.getElementById('jobListModal')) document.getElementById('jobListModal').classList.remove('hidden');
 }
 
 
-function renderStationSection() {
-    const stCounts = { "01.เคาะ":0, "02.โป๊ว":0, "03.เตรียมพื้น":0, "04.พ่นสี":0, "05.ประกอบ":0, "06.ขัดสี":0, "08.เก็บงาน":0, "09.ซ่อมแม็ก":0, "10.กระจก":0, "11.ฟิล์ม":0, "12.พักซ่อม":0, "13.รอส่งมอบ":0, "รอรับรถ":0 };
-    
-    const safeJobs = getSafeJobsData();
-    safeJobs.filter(j => !(j.job_status||'').includes('ส่งมอบแล้ว')).forEach(j => {
-        const s = computeHighestStationIFS(j);
-        if(stCounts[s] !== undefined) stCounts[s]++;
-    });
+function renderStationSection(){renderStationSummary(getSafeJobsData());}
 
-    const container = document.getElementById('station_list_container');
-    if(!container) return;
-    
-    container.innerHTML = Object.keys(stCounts).map(st => `
-        <div onclick="openStationModal('${st}')" class="bg-slate-50 border border-slate-200 rounded-xl p-3 flex justify-between items-center cursor-pointer hover:border-orange-500 hover:shadow hover:bg-white transition-all group">
-            <span class="text-xs font-bold text-slate-700 group-hover:text-orange-600 transition-colors truncate" title="${st}">${st.replace(/[0-9.]/g, '')}</span>
-            <span class="bg-orange-100 text-orange-800 px-2 py-0.5 rounded border border-orange-200 text-xs font-black shadow-sm">${stCounts[st]}</span>
-        </div>
-    `).join('');
-}
-
-function openStationModal(stationName) {
-    if(document.getElementById('modal_status_name')) document.getElementById('modal_status_name').innerText = `สถานีช่าง: ${stationName}`;
-    const safeJobs = getSafeJobsData();
-    const jobsToShow = safeJobs.filter(j => j.job_status !== '12.ส่งมอบแล้ว' && computeHighestStationIFS(j) === stationName);
-    if(typeof renderJobTableInModalGroupedBySA === 'function') renderJobTableInModalGroupedBySA(jobsToShow);
-    if(document.getElementById('jobListModal')) document.getElementById('jobListModal').classList.remove('hidden');
-}
+function openStationModal(stationName){openMechanicModal(stationName);}
 
 function sortTable(tableId, colIndex) {
     const table = document.getElementById(tableId);
@@ -190,17 +151,15 @@ function sortTable(tableId, colIndex) {
 // 🛠️ 1. ตารางรายการรถในสถานีซ่อม (10.กำลังซ่อม เท่านั้น)
 // ==========================================
 function renderStationTable() {
+    if(document.getElementById('content_station')?.classList.contains('hidden'))return;
     const tbody = document.getElementById('station_table_body');
     if(!tbody) return;
     
     const safeJobs = getSafeJobsData();
     
     // 🎯 กรองเฉพาะ job_status ที่มีคำว่า '10.กำลังซ่อม' 
-    const inRepairCars = safeJobs.filter(j => {
-        const st = String(j.job_status || '').trim();
-        return st === '10.กำลังซ่อม' || st.includes('10.กำลังซ่อม');
-    });
-    
+    const inRepairCars = DashboardRules.stationRows(safeJobs);
+
     if(inRepairCars.length === 0) {
         tbody.innerHTML = `<tr><td colspan="9" class="text-center py-10 text-slate-400 font-bold bg-slate-50">ไม่มีรถกำลังซ่อมในสถานีขณะนี้ 🎉</td></tr>`;
         return;
@@ -213,12 +172,12 @@ function renderStationTable() {
         const target = j.target_finish_date ? AppDates.date(j.target_finish_date) : '-';
         const actual = j.repair_finish_date ? AppDates.date(j.repair_finish_date) : '-';
         const delivery = j.delivery_date ? AppDates.date(j.delivery_date) : '-';
-        const station = computeHighestStationIFS(j);
+        const station = DashboardRules.station(j);
         
         let overdueWarning = '';
-        if (JobTeam.overdue(j,'delivery')) {
+        if (DashboardRules.overdue(j,'delivery')) {
             overdueWarning = `<i class="fa-solid fa-triangle-exclamation text-red-500 animate-pulse ml-1" title="เลยกำหนดส่งมอบ!"></i>`;
-        } else if (JobTeam.overdue(j,'repair')) {
+        } else if (DashboardRules.overdue(j,'repair')) {
             overdueWarning = `<i class="fa-solid fa-clock text-amber-500 animate-pulse ml-1" title="เลยเป้าซ่อมเสร็จ!"></i>`;
         }
         
@@ -226,8 +185,8 @@ function renderStationTable() {
             <tr class="cursor-pointer hover:bg-orange-50/50 transition-colors border-b border-slate-100" onclick="goToEditJob('${j.id}')">
                 <td class="px-4 py-3 font-black text-orange-700"><span class="bg-orange-50 px-2.5 py-1 rounded border border-orange-200 shadow-inner">${escapeDashboardHtml(j.car_plate || '-')}${overdueWarning}</span></td>
                 <td class="px-4 py-3 text-xs font-bold text-slate-700">${escapeDashboardHtml(j.car_brand || '')} ${escapeDashboardHtml(j.car_model || '')}</td>
-                <td class="px-4 py-3 text-xs font-medium text-slate-600 truncate max-w-[150px]" title="${j.customer_name}">${escapeDashboardHtml(j.customer_name || '-')}</td>
-                <td class="px-4 py-3 text-xs font-bold text-slate-700"><span class="bg-slate-100 px-2 py-1 rounded shadow-sm border border-slate-200">${j.job_status || '-'}</span></td>
+                <td class="px-4 py-3 text-xs font-medium text-slate-600 truncate max-w-[150px]" title="${escapeDashboardHtml(j.customer_name)}">${escapeDashboardHtml(j.customer_name || '-')}</td>
+                <td class="px-4 py-3 text-xs font-bold text-slate-700"><span class="bg-slate-100 px-2 py-1 rounded shadow-sm border border-slate-200">${escapeDashboardHtml(j.job_status || '-')}</span></td>
                 <td class="px-4 py-3 text-xs font-black text-orange-600 bg-orange-50/30"><i class="fa-solid fa-wrench"></i> ${station.replace(/[0-9.]/g, '')}</td>
                 <td class="px-4 py-3 font-mono text-xs text-blue-600 text-center font-bold">${target}</td>
                 <td class="px-4 py-3 font-mono text-xs text-emerald-600 text-center font-bold">${actual}</td>
@@ -242,17 +201,15 @@ function renderStationTable() {
 // 🚗 2. รายการรถกำลังจอดซ่อมในศูนย์ (is_parked === 'จอดซ่อม' เท่านั้น)
 // ==========================================
 function renderParkedCars() {
+    if(document.getElementById('content_parked')?.classList.contains('hidden'))return;
     const tbody = document.getElementById('parked_cars_body');
     if(!tbody) return;
     
     const safeJobs = getSafeJobsData();
     
     // 🎯 กรองเฉพาะรถที่มี is_parked = 'จอดซ่อม' หรือมีคำว่า 'จอดซ่อม' 
-    const parkedCars = safeJobs.filter(j => {
-        const pk = String(j.is_parked || '').trim();
-        return pk === 'จอดซ่อม' || pk.includes('จอดซ่อม');
-    });
-    
+    const parkedCars = DashboardRules.parkedRows(safeJobs);
+
     if(parkedCars.length === 0) {
         tbody.innerHTML = `<tr><td colspan="10" class="text-center py-10 text-slate-400 font-bold bg-slate-50"><i class="fa-solid fa-car-tunnel text-3xl mb-3 block opacity-50"></i>ไม่มีรถจอดซ่อมในศูนย์ขณะนี้ 🎉</td></tr>`;
         return;
@@ -263,20 +220,20 @@ function renderParkedCars() {
 
     tbody.innerHTML = parkedCars.map(j => {
         const arrDate = new Date(j.arrived_date); arrDate.setHours(0,0,0,0);
-        const diffDays = j.arrived_date ? Math.floor(Math.abs(today - arrDate) / (1000 * 60 * 60 * 24)) : 0;
+        const diffDays = DashboardRules.parkedDays(j);
         let dayBadge = diffDays > 14 ? 'bg-red-100 text-red-700 border-red-400 font-black shadow-sm animate-pulse' : (diffDays > 7 ? 'bg-amber-100 text-amber-700 border-amber-400 font-bold shadow-sm' : 'bg-slate-100 text-slate-700 border-slate-300 font-bold shadow-sm');
         
         return `
             <tr class="cursor-pointer hover:bg-amber-50/80 transition-colors border-b border-slate-100" onclick="goToEditJob('${j.id}')">
-                <td class="text-center px-4 py-3"><span class="px-3 py-1 rounded-lg border ${dayBadge}">${diffDays}</span></td>
+                <td class="text-center px-4 py-3"><span class="px-3 py-1 rounded-lg border ${dayBadge}">${diffDays===null?'ไม่ระบุ':diffDays}</span></td>
                 <td class="font-black text-amber-700 px-4 py-3"><span class="bg-amber-50 px-2.5 py-1 rounded border border-amber-300 shadow-inner">${escapeDashboardHtml(j.car_plate || '-')}</span></td>
                 <td class="font-bold text-slate-800 px-4 py-3 text-xs">${escapeDashboardHtml(j.car_brand || '')} ${escapeDashboardHtml(j.car_model || '')}</td>
-                <td class="truncate max-w-[150px] font-medium text-slate-700 px-4 py-3 text-xs" title="${j.customer_name}">${escapeDashboardHtml(j.customer_name || '-')}</td>
+                <td class="truncate max-w-[150px] font-medium text-slate-700 px-4 py-3 text-xs" title="${escapeDashboardHtml(j.customer_name)}">${escapeDashboardHtml(j.customer_name || '-')}</td>
                 <td class="font-bold text-orange-600 text-xs px-4 py-3"><i class="fa-solid fa-wrench"></i> ${computeHighestStationIFS(j).replace(/[0-9.]/g, '')}</td>
                 <td class="font-mono text-xs text-blue-600 text-center font-bold px-4 py-3">${j.target_finish_date ? AppDates.date(j.target_finish_date) : '-'}</td>
                 <td class="font-mono text-xs text-emerald-600 text-center font-bold px-4 py-3">${j.repair_finish_date ? AppDates.date(j.repair_finish_date) : '-'}</td>
                 <td class="font-mono text-xs text-purple-600 text-center font-bold px-4 py-3">${j.delivery_date ? AppDates.date(j.delivery_date) : '-'}</td>
-                <td class="font-bold text-slate-600 text-[11px] px-4 py-3"><span class="bg-slate-100 border border-slate-200 px-2 py-1 rounded shadow-sm">${j.job_status || '-'}</span></td>
+                <td class="font-bold text-slate-600 text-[11px] px-4 py-3"><span class="bg-slate-100 border border-slate-200 px-2 py-1 rounded shadow-sm">${escapeDashboardHtml(j.job_status || '-')}</span></td>
                 <td class="text-center px-4 py-3"><button class="bg-[#00320D] text-white px-3 py-1.5 rounded-lg text-xs font-bold hover:bg-black transition shadow-sm w-full whitespace-nowrap"><i class="fa-solid fa-pen"></i> ดูข้อมูล</button></td>
             </tr>
         `;
@@ -355,18 +312,18 @@ function renderCalendarByRange(startDate, endDate) {
     for(let i = 0; i < start.getDay(); i++) grid.innerHTML += `<div class="bg-slate-50/50 rounded-xl border border-transparent"></div>`; 
 
     // โค้ดเดิมยาวๆ ด้านล่างเหมือนเดิมทั้งหมด ไม่ต้องแก้ไขแล้ว...
-    const safeFilteredJobs = getSafeJobsData();
+    const safeFilteredJobs = getSafeJobsData().filter(j=>!DashboardRules.terminal(j));
 
     let maxCount = 1; const daysData = [];
     let currentDay = new Date(start);
     while(currentDay <= end) {
         const dateStr = `${currentDay.getFullYear()}-${String(currentDay.getMonth()+1).padStart(2,'0')}-${String(currentDay.getDate()).padStart(2,'0')}`;
-        const arr = safeFilteredJobs.filter(j => j.arrived_date && cleanDate(j.arrived_date) === dateStr);
-        const tar = safeFilteredJobs.filter(j => j.target_finish_date && cleanDate(j.target_finish_date) === dateStr);
-        const del = safeFilteredJobs.filter(j => j.delivery_date && cleanDate(j.delivery_date) === dateStr);
+        const arr = DashboardRules.unique(safeFilteredJobs,j => cleanDate(j.arrived_date) === dateStr);
+        const tar = DashboardRules.unique(safeFilteredJobs,j => cleanDate(j.target_finish_date) === dateStr);
+        const del = DashboardRules.unique(safeFilteredJobs,j => cleanDate(j.delivery_date) === dateStr);
         
         maxCount = Math.max(maxCount, arr.length, tar.length, del.length);
-        daysData.push({ day: currentDay.getDate(), dateStr, arrJobs: arr, tarJobs: tar, delJobs: del });
+        daysData.push({ day: currentDay.getDate(), dateStr, arrJobs: arr, tarJobs: tar, delJobs: del,bookingJobs:getSafeJobsData().filter(j=>cleanDate(j.target_finish_date)===dateStr) });
         currentDay.setDate(currentDay.getDate() + 1);
     }
 
@@ -396,44 +353,15 @@ function renderCalendarByRange(startDate, endDate) {
         }
 
         // 🎯 ดึงโควต้าชิ้นหลัก/รอง โดยรองรับทั้งภาษาไทยและอังกฤษ
-        let maxMain = 0; let maxSub = 0;
-        branchesToCheck.forEach(b => {
-            const branchQuotas = safeAllQuotas.filter(q => {
-                if (!q.branch_name) return true;
-                const qb = String(q.branch_name).toLowerCase();
-                const tb = String(b).toLowerCase();
-                return qb === tb || qb.includes(tb) || tb.includes(qb);
-            });
+        const canonicalBranches=[...new Set(branchesToCheck.map(DashboardRules.canonical))];
+        const maxMain=canonicalBranches.reduce((sum,b)=>sum+DashboardRules.quota(safeAllQuotas,b,d.dateStr,'quota_main_parts'),0);
+        const maxSub=canonicalBranches.reduce((sum,b)=>sum+DashboardRules.quota(safeAllQuotas,b,d.dateStr,'quota_sub_parts'),0);
 
-            // ค้นหาวันพิเศษ
-            const specialQ = branchQuotas.find(q => {
-                const t = String(q.quota_type || '').trim().toLowerCase();
-                return (t === 'special' || t === 'วันพิเศษ') && q.quota_date && cleanDate(q.quota_date) === d.dateStr;
-            });
+        const mainSum = d.bookingJobs.reduce((sum,j)=>sum+Math.max(0,parseInt(j.main_part_qty,10)||0),0);
+        const subSum = d.bookingJobs.reduce((sum,j)=>sum+Math.max(0,parseInt(j.sub_part_qty,10)||0),0);
 
-            // ค้นหาวันประจำวัน
-            const defaultQ = branchQuotas.find(q => {
-                const t = String(q.quota_type || '').trim().toLowerCase();
-                return t === 'default' || t === 'ประจำวัน' || t === '';
-            });
-            
-            const qToUse = specialQ || defaultQ;
-
-            if (qToUse) {
-                maxMain += parseInt(qToUse.quota_main_parts || qToUse.max_main_parts || qToUse.parts_quota || qToUse.main_quota || 0, 10);
-                maxSub += parseInt(qToUse.quota_sub_parts || qToUse.max_sub_parts || qToUse.sub_parts_quota || qToUse.sub_quota || 0, 10);
-            }
-        });
-
-        // Fallback กัน UI ว่างเปล่า กรณีฐานข้อมูลไม่มีการตั้งค่า
-        if (maxMain === 0) maxMain = 20;
-        if (maxSub === 0) maxSub = 10;
-
-        const mainSum = d.tarJobs.reduce((sum, j) => sum + (parseInt(j.main_part_qty) || ((j.main_part_name && String(j.main_part_name).trim() !== '-' && String(j.main_part_name).trim() !== '') ? String(j.main_part_name).split(',').filter(Boolean).length : 0)), 0);
-        const subSum = d.tarJobs.reduce((sum, j) => sum + (parseInt(j.sub_part_qty) || ((j.sub_part_name && String(j.sub_part_name).trim() !== '-' && String(j.sub_part_name).trim() !== '') ? String(j.sub_part_name).split(',').filter(Boolean).length : 0)), 0);
-
-        let pctMain = Math.min((mainSum / maxMain) * 100, 100);
-        let pctSub = Math.min((subSum / maxSub) * 100, 100);
+        let pctMain = maxMain>0?Math.min((mainSum / maxMain) * 100, 100):mainSum>0?100:0;
+        let pctSub = maxSub>0?Math.min((subSum / maxSub) * 100, 100):subSum>0?100:0;
 
         // 🌟 เอฟเฟคโควต้าเต็มแน่นๆ 🌟
         let barColorMain = pctMain >= 100 ? 'bg-rose-600 shadow-[0_0_8px_rgba(225,29,72,0.6)]' : (pctMain >= 80 ? 'bg-amber-500' : 'bg-blue-500');
@@ -449,10 +377,10 @@ function renderCalendarByRange(startDate, endDate) {
         const isToday = d.dateStr === todayStrLocal;
         
         // 🌟 เช็กว่าเต็มโควต้าไหม 🌟
-        const isFull = (mainSum >= maxMain) || (subSum >= maxSub);
+        const isFull = (mainSum > 0 && mainSum >= maxMain) || (subSum > 0 && subSum >= maxSub);
         
         const hasOverdue = d.tarJobs.some(j => {
-            if (j.repair_finish_date) return false;
+            if ((DashboardRules.day(j.repair_finish_date)&&DashboardRules.day(j.repair_finish_date)<=DashboardRules.today()) || DashboardRules.done(j) || DashboardRules.terminal(j)) return false;
             const targetDate = new Date(j.target_finish_date);
             const today = new Date();
             targetDate.setHours(0,0,0,0); today.setHours(0,0,0,0);
@@ -486,7 +414,7 @@ function renderCalendarByRange(startDate, endDate) {
 
 function openCalendarModal(dateStr) {
     const safeFilteredJobs = getSafeJobsData();
-    const jobsToShow = safeFilteredJobs.filter(j => {
+    const jobsToShow = DashboardRules.unique(safeFilteredJobs,j => {
         return (j.arrived_date && cleanDate(j.arrived_date) === dateStr) || 
                (j.target_finish_date && cleanDate(j.target_finish_date) === dateStr) || 
                (j.delivery_date && cleanDate(j.delivery_date) === dateStr);
@@ -522,7 +450,7 @@ function renderJobTableInModalGroupedBySA(jobs) {
         const groupId = `sa_group_${index}`;
         finalHtml += `
             <div class="bg-slate-100 px-4 py-3 border-y border-slate-300 flex items-center justify-between sticky top-0 z-10 shadow-sm cursor-pointer hover:bg-slate-200 transition" onclick="toggleSAAccordion('${groupId}')">
-                <span class="font-black text-[#00320D] text-sm flex items-center gap-2"><i class="fa-solid fa-chevron-right transition-transform duration-200 text-slate-400" id="icon_${groupId}"></i> <i class="fa-solid fa-user-tie text-amber-500"></i> SA: ${sa}</span>
+                <span class="font-black text-[#00320D] text-sm flex items-center gap-2"><i class="fa-solid fa-chevron-right transition-transform duration-200 text-slate-400" id="icon_${groupId}"></i> <i class="fa-solid fa-user-tie text-amber-500"></i> SA: ${escapeDashboardHtml(sa)}</span>
                 <span class="bg-amber-100 text-amber-800 px-2 py-0.5 rounded-full text-xs font-bold border border-amber-300">${groupedBySA[sa].length} คัน</span>
             </div>
             <div id="${groupId}" class="hidden">
@@ -536,7 +464,7 @@ function renderJobTableInModalGroupedBySA(jobs) {
             const names = [...new Set([safeStatus, ...allStatuses.map(status => status.status_name)])];
             const safeOptions = names.map(name => '<option value="' + escapeDashboardHtml(name) + '"' + (name === safeStatus ? ' selected' : '') + '>' + escapeDashboardHtml(name) + '</option>').join('');
 
-            const isDone = isJobDone(safeStatus);
+            const isDone = DashboardRules.done(j);
             const statusBadge = isDone 
                 ? `<span class="inline-block mt-1.5 bg-emerald-100 text-emerald-700 border border-emerald-300 px-2 py-0.5 rounded text-[9px] font-black shadow-sm"><i class="fa-solid fa-check"></i> ซ่อมเสร็จแล้ว</span>`
                 : `<span class="inline-block mt-1.5 bg-amber-100 text-amber-700 border border-amber-300 px-2 py-0.5 rounded text-[9px] font-black shadow-sm animate-pulse"><i class="fa-solid fa-spinner fa-spin"></i> กำลังซ่อม</span>`;
@@ -562,7 +490,7 @@ function openJobListModalCalendar(dateStr, type) {
     const labels = { arrived: 'รถเข้าจอด', target: 'เป้าซ่อมเสร็จ', delivery: 'นัดส่งมอบ' };
     const field = fields[type];
     if (!field) return;
-    const jobs = getSafeJobsData().filter(j => j[field] && cleanDate(j[field]) === dateStr);
+    const jobs = DashboardRules.unique(getSafeJobsData(),j => !DashboardRules.terminal(j)&&j[field]&&cleanDate(j[field])===dateStr);
     document.getElementById('modal_status_name').textContent = labels[type] + ' ' + dateStr + ' (' + jobs.length + ' คัน)';
     renderJobTableInModalGroupedBySA(jobs);
     document.getElementById('jobListModal').classList.remove('hidden');

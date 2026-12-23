@@ -30,12 +30,12 @@ document.addEventListener('DOMContentLoaded', () => {
                 '09.จอดรอเข้าซ่อม',
                 '10.กำลังซ่อม',
                 '11.รถซ่อมเสร็จรอส่งมอบ',
-                '12.ส่งมอบ',
-                '22.ปิดงาน',
+                '20.จอดซ่อม TC',
                 '23.รื้อตรวจสอบความเสียหาย'
             ];
 
             const shouldBeParked = parkedStatuses.some(s => statusValue.includes(s));
+            if(/^21\./.test(statusValue))return;
             if (shouldBeParked) {
                 isParkedInput.value = 'จอดซ่อม';
             } else {
@@ -599,6 +599,14 @@ function cancelEditMode() {
 }
 
 async function submitSaForm(event) {
+    event.preventDefault();
+    const form=document.getElementById('saForm');
+    if(form?.dataset.saving==='true')return;
+    if(form)form.dataset.saving='true';
+    try{return await saveSaFormOnce(event);}finally{if(form)delete form.dataset.saving;}
+}
+
+async function saveSaFormOnce(event) {
     event.preventDefault();
     let assignment;try{assignment=window.SAAssignment.payload();}catch(error){alert(error.message);return;}
 
